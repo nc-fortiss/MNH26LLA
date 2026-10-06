@@ -1,0 +1,5 @@
+# Local checks, kept out of git
+test_*.py
+validate.py
+# Visual walkthrough (5 MB with figures), local only
+*.ipynb
