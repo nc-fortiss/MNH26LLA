@@ -1,0 +1,68 @@
+AKIDA BOARD ON THE JETSON: copy-paste commands
+==============================================
+Everything below stays in your home directory. The system Python (3.9) and the organizers'
+setup are not touched. Paste one block at a time.
+
+
+0) CHECK THE DRIVER (already done: all three should print something)
+---------------------------------------------------------------------
+lspci | grep -i -E "brainchip|1e7c"
+lsmod | grep -i akida
+ls /dev | grep -i akida
+
+
+1) OWN PYTHON ENVIRONMENT (Python 3.11 via uv, no sudo)
+--------------------------------------------------------
+curl -LsSf https://astral.sh/uv/install.sh | sh
+source ~/.local/bin/env
+uv venv ~/akida-venv --python 3.11
+source ~/akida-venv/bin/activate
+uv pip install "akida==2.19.3" numpy
+python -c "import akida; print(akida.__version__, akida.devices())"
+
+   -> must list a device. If it prints [] although the driver is loaded, send this output:
+      modinfo $(lsmod | grep -i akida | awk '{print $1}' | head -1) | grep -i -E "version|name"
+
+
+2) GET THE CODE (repo is private: log in when git asks; password = GitHub personal access token)
+-------------------------------------------------------------------------------------------------
+cd ~
+git clone https://github.com/nc-fortiss/MNH26LLA.git
+cd ~/MNH26LLA/reference_pipeline
+
+   (alternative without GitHub login, from the laptop:
+    scp -r <laptop>/reference_pipeline <user>@<jetson>:~/ )
+
+
+3) DATA: only the val split of release_v4 is needed (~200 MB)
+-------------------------------------------------------------
+   copy the folder release_v4/val/ to the Jetson (USB stick or scp), e.g. to ~/release_v4/val/
+export LANDING_DATA=~/release_v4
+ls $LANDING_DATA/val        # should show X.npy y.npy valid.npy index.csv ...
+
+
+4) RUN ON THE BOARD
+-------------------
+source ~/akida-venv/bin/activate
+cd ~/MNH26LLA/reference_pipeline
+export LANDING_DATA=~/release_v4
+
+# smoke test: smallest model, 64 crops, a few seconds
+python run_on_akida.py --fbz runs/rot --n 64 --require-hw
+
+# all candidates, full val set, chip vs simulator, fps/power
+python run_on_akida.py --require-hw
+
+   results per model: runs/<name>/akida_run_<time>.json  -> send the final table + these files
+
+
+NEW TERMINAL LATER? Only these three lines are needed again:
+source ~/akida-venv/bin/activate
+cd ~/MNH26LLA/reference_pipeline
+export LANDING_DATA=~/release_v4
+
+GET NEWER MODELS LATER:
+cd ~/MNH26LLA && git pull
+
+REMOVE EVERYTHING AGAIN:
+rm -rf ~/akida-venv ~/.local/share/uv ~/.local/bin/uv ~/.local/bin/uvx ~/MNH26LLA
