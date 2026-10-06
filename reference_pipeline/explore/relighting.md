@@ -1,0 +1,480 @@
+# Physics relighting: turning high-sun images into low-sun images
+
+**What it is.** An image-only augmentation that takes a training frame lit at 10–30° sun
+elevation and re-renders it as if the sun stood at 4–10°, the conditions of the hidden test set.
+It recovers the terrain's relief from the image's shading (*photoclinometry*), then re-lights that
+relief with longer, physically placed shadows. No elevation data is used; labels don't change.
+
+**Status (2026-10-06).** Implemented in [`landing/relight.py`](../landing/relight.py). On synthetic
+terrain with known heights it reproduces the true low-sun image much better than the simpler
+low-sun shading augmentation (shadow overlap 0.74–0.83 vs 0.33–0.46). On 20 real same-ground
+pairs it gives 9.6 % shadow vs 9.1 % in the real low-sun frames (low-sun shading: 6.1 %). On
+aligned, held-out real pairs (24° → 11°) it is on par with low-sun shading for a typical pair, and
+much better in scenes dominated by cast shadows, but occasionally overshoots (section 8).
+Whether it helps the *model* is still open (section 10).
+
+### Design principle: generalize over lighting, don't imitate the renderer
+
+The training and test images come from the organizers' simulator. Tuning our augmentation until
+it reproduces *that simulator's* low-sun images would only measure how well we copy one
+renderer, and would teach the model its quirks. So:
+
+1. **Physics and operations choose the parameters, not the renderer.** Where physics leaves a
+   choice open (brightness exponent, relief scale, shadow floor), we **randomize over the
+   plausible range** for every relit copy (*domain randomization*, `RelightRanges`) instead of
+   fitting one value.
+2. **Method-internal settings are validated against our own physics model.** The inversion
+   settings (windows, slope cap) were chosen with synthetic terrain of *known* height, rendered
+   by our own forward model, which is independent of the organizers' renderer.
+3. **Real frames from the dataset are only a sanity check.** The real-pair comparisons
+   (sections 7.2 and 8) catch gross failures, such as overshooting shadows. They are not
+   optimized against.
+4. **Only the model decides.** An augmentation is kept if it makes the *model* more robust (AUC
+   on held-out, rotated validation data), not if its images look more like the dataset's.
+
+All figures and numbers here are produced by
+[`relight_doc_figures.py`](relight_doc_figures.py) and [`relight_pair_eval.py`](relight_pair_eval.py).
+
+---
+
+## 1. Why we need it
+
+The test set differs from training in two ways that matter here:
+
+| | train / val | hidden test |
+|---|---|---|
+| sun elevation | 10–30° | **4–10°** |
+| camera roll | always 0° | random 0–360° |
+
+Camera roll is handled by the rotation augmentation. Low sun is harder: it doesn't just darken
+the image, it changes **where the shadows are**, and shadows are what a hazard detector sees.
+In our training data the share of near-black (shadow) pixels rises steeply as the sun drops:
+0.2 % at 25–30°, 1.4 % at 15–20°, 2.7 % at 10–15° (median per crop). Extrapolating that curve to
+4° is meaningless (it passes 100 %), so we need a physical model instead.
+
+**Which sun elevations to target.** Independently of any test-set description, low sun is the
+operationally relevant case: Apollo landings were planned for low sun, roughly 5–14° elevation,
+so that shadows reveal the relief (Apollo 11 landed at about 11°). We therefore relight to a
+**wider** range than the test band, 3–15°, rather than aiming exactly at it.
+
+## 2. Geometry and photometry
+
+### 2.1 Coordinates
+
+![geometry](figures/09_relight_geometry.png)
+
+*Figure 1. The same terrain profile at 25° and 7° sun. Orange: self-shadow; blue: cast shadow;
+dashed: the grazing ray over the crater rim. At 7° the big crater's whole floor is dark.*
+
+We work in a **canonical orientation**: the sun sits beyond column 0 of the image, and light
+travels toward +x. In the dataset (roll 0°) the sun azimuth is always ≈ 90° (morning, sun
+from image-right) or ≈ 270° (evening, sun from image-left), verified on single frames and on
+a same-ground pair lit from opposite sides. Morning frames are therefore mirrored left-right
+before processing and mirrored back afterwards (`canonicalize`).
+
+Along a row, the terrain height is $h(x)$ (metres), its slope along the sun direction is
+$p = \partial h / \partial x$, and the slope angle is $s = \arctan p$. A slope with $s > 0$ rises
+toward +x, so it faces the sun.
+
+### 2.2 Brightness of a lit surface
+
+With the sun at elevation $e$, the angle $i$ between the sun direction and the surface normal
+satisfies
+
+$$\cos i = \sin(e + s).$$
+
+Flat ground ($s = 0$) receives $\sin e$; a slope tilted toward the sun by $s$ receives as much
+as flat ground would at elevation $e + s$.
+
+The brightness model we use is
+
+$$I = A \cdot \max\big(\sin(e + s),\, 0\big)^{\,n} \cdot \text{lit} + I_\text{floor}$$
+
+- **$A$**: albedo times the overall exposure. It cancels out, because each crop is normalized by
+  its own 99th percentile anyway.
+- **$n$**: the brightness exponent. Real lunar photometry (lunar-Lambert / Lommel-Seeliger, nadir
+  camera) is close to *linear* in $\cos i$ at low sun, so $n \approx 1$. Our research on the
+  renderer (CORTO, Blender Cycles) suggests its lunar material feeds a McEwen term into a diffuse
+  surface that applies $\cos i$ a second time, giving $n \approx 2$, most likely a renderer
+  artifact. Following the design principle we **don't pick either**: every relit copy draws $n$
+  uniformly from [1, 2].
+- **lit**: 0 in a cast shadow, 1 otherwise, with soft edges (section 2.3).
+- **$I_\text{floor}$**: light scattered into shadows by the path tracer. Real shadows are not
+  perfectly black.
+
+### 2.3 Two kinds of shadow
+
+1. **Self-shadow:** the surface faces away from the sun by more than $e$, so $\sin(e + s) \le 0$.
+   At test sun (4–10°) this threshold sits right around the **7° hazard slope**. At 4°, even
+   *safe* 4–7° slopes facing away from the sun are black, so "dark" no longer means "hazard".
+2. **Cast shadow:** terrain closer to the sun blocks the line of sight to the sun. A step of
+   height $\Delta h$ casts a shadow of length
+
+$$L = \frac{\Delta h}{\tan e}.$$
+
+| sun elevation | 30° | 20° | 10° | 7° | 4° |
+|---|---|---|---|---|---|
+| shadow length | 1.7 Δh | 2.7 Δh | 5.7 Δh | 8.1 Δh | **14.3 Δh** |
+| shadow of a 100 m rim | 3 px | 5 px | 10 px | 14 px | **24 px (1.5 label cells)** |
+| brightness change per 1° of slope (n = 1; double for n = 2) | ±3 % | ±5 % | ±10 % | ±14 % | **±25 %** |
+
+**Soft edges.** The sun's disk is about 0.53° wide (±0.26°). We average the shadow over five
+elevations $e \pm 0.26°$, which gives penumbras of a few pixels at 4°, as in the renderer.
+
+**Computing cast shadows** is an O(width) "horizon walk" along each row, starting from the sun
+side. We keep the height of the shadow line cast by everything seen so far,
+$H(x) = \max_{x' < x}\, h(x') - (x - x')\,\Delta x \tan e$ (with $\Delta x$ the pixel size in
+metres), updated as $H \leftarrow \max(H, h(x)) - \Delta x \tan e$. A pixel is in shadow if
+$H(x) > h(x)$. This is vectorized over all 512 rows (`cast_shadow`).
+
+### 2.4 Why a 1D model is enough
+
+Only slopes **along the sun direction** affect brightness (to first order), so they are the only
+slopes photoclinometry can recover from a single image. But relighting to a *different elevation
+at the same azimuth* also depends only on those slopes. Shading needs $s$ along the sun, and
+cast shadows run along the sun direction. So every image row is an independent 1D problem, and
+the 1D formulation is exactly sufficient. Changing the shadow *direction* is then done by the
+rotation augmentation afterwards.
+
+## 3. Inversion: from brightness to relief (photoclinometry)
+
+![pipeline](figures/10_relight_pipeline_stages.png)
+
+*Figure 2. The pipeline on one real frame (23.3° → 11.7°). Panel 8 is a real 11.7° frame of the
+same ground, aligned to the input.*
+
+**Step 1: flat-ground level.** Estimate how bright flat ground would be at each pixel:
+$I_\text{flat}$ = mean of the *lit* pixels in a 127 px window (normalized convolution, so
+shadows don't drag it down). This also absorbs slow albedo and exposure changes. *(panel 2)*
+
+**Step 2: brightness → slope.** With $R = (I - I_\text{floor}) / (I_\text{flat} - I_\text{floor})$,
+inverting the brightness model for flat-referenced ground gives
+
+$$s = \arcsin\!\big(\mathrm{clip}(R^{1/n} \sin e_1,\,-1,\,1)\big) - e_1.$$
+
+Pixels with $R^{1/n}\sin e_1 > 1$ are brighter than any slope can explain (overexposure) and are
+clipped. *(panels 3 and 4)*
+
+**Step 3: slope → height.** Integrate along the row: $h(x) = \sum \tan s \cdot \Delta x$.
+Integration accumulates every small bias into a drift, so we keep only *local* relief: subtract
+an 8 km moving average along the row (high-pass), then smooth over 5 rows against row-to-row
+streaks. *(panel 5)*
+
+**Unknown slopes inside source shadows.** Where the input is already in shadow, its brightness
+carries no slope information. We assume the terrain there follows the grazing line
+($\tan s = -\tan e_1$): the highest surface still consistent with being in shadow. Those pixels
+stay dark at any lower sun anyway, so the assumption mainly affects what is downstream of them.
+
+## 4. Re-rendering at the new sun
+
+With the recovered $s$ and $h$:
+
+$$I_2 = (I_\text{flat} - I_\text{floor}) \left(\frac{\max(\sin(e_2 + s), 0)}{\sin e_1}\right)^{n} (1 - \text{cast}_{e_2}) \;+\; I_\text{floor}\left(\frac{\sin e_2}{\sin e_1}\right)^{n}$$
+
+- the shading term gives the stronger contrast and the self-shadows *(panel 7)*
+- $\text{cast}_{e_2}$ comes from the horizon walk on the recovered relief *(panel 6)*
+- source-shadow pixels are forced dark
+- the floor dims with the sun (section 6.1)
+
+The result goes through the usual per-crop p99 normalization to uint8. **Labels are untouched**:
+they are computed from the elevation model, not the image.
+
+We only ever **lower** the sun (10–30° → 4–10°). Raising it would require detail hidden in the
+input's shadows.
+
+## 5. Relation to the simpler low-sun shading augmentation
+
+`landing.data.low_sun` is the first-order limit of the same model. For small slopes,
+$\sin(e + s) \approx \sin e\,(1 + s \cot e)$, so relative to flat ground $I/I_\text{flat} \approx
+1 + n\,s\cot e$. Lowering the sun multiplies every brightness deviation by
+
+$$g = \frac{\cot e_2}{\cot e_1} = \frac{\tan e_1}{\tan e_2},$$
+
+independently of $n$. That is what `low_sun` does, with a 31 px local mean as the flat level and
+clipping at zero for self-shadow.
+
+What it *cannot* do is cast shadows: those depend on the terrain upstream, not on the pixel
+itself. Figure 3 and section 7 show exactly that gap.
+
+## 6. Practical problems and their fixes
+
+The method went through four versions. Each fix below was found by a test, and each is kept as
+a switch in `RelightParams` so it can be reproduced:
+
+| Version | settings |
+|---|---|
+| first version | floor fixed, 31 px flat window, 3 km high-pass, 3-row smoothing, no slope cap |
+| + floor dims with sun | `floor_dims=True` |
+| + larger windows | `flat_win=127`, `hp_km=8` |
+| + slope cap (final) | `max_slope_deg=40`, `smooth_rows=5` |
+
+![fixes](figures/11_relight_fixes_real.png)
+
+*Figure 3. Each fix applied in turn, on two real frames relit to the sun of a real low-sun frame
+of the same ground (right). Top: a 4 km crater. Bottom: an overexposed bright patch.*
+
+### 6.1 Shadows too bright: the floor did not dim with the sun
+- **Symptom:** on synthetic terrain with the correct $n = 2$, shadow overlap collapsed to 0.07 at
+  7° and 0.00 at 4°. Visually, shadows were grey instead of black.
+- **Cause:** the indirect-light floor was kept at the high-sun level. At 4° the lit ground is about
+  20× darker ($(\sin 4°/\sin 20°)^2$), so the old floor ended up *brighter* relative to the lit
+  ground than real shadows are.
+- **Fix:** scale the floor like the direct light, by $(\sin e_2/\sin e_1)^n$. Shadow overlap
+  went from 0.07 to 0.45 (7°) and from 0.00 to 0.38 (4°).
+
+### 6.2 Too little relief: the flat-field window cancelled the craters
+- **Symptom:** real relit frames had only 5.1 % shadow vs 9.1 % in the real low-sun frames.
+  Craters stayed half lit (figure 3, top, "+ floor dims").
+- **Cause:** a 31 px (1.8 km) window is *smaller than the craters* (~4 km). Inside a crater the
+  "flat" level follows the crater's own shading and divides it out, so the recovered slopes and
+  relief come out far too small.
+- **Fix:** a 127 px (7.4 km) window. Chosen and validated on synthetic terrain with known
+  heights (section 7.1), where it is the single biggest improvement. A large window assumes
+  albedo varies slowly; that holds for the lunar maria and highlands at these scales, and also
+  for this dataset (the real-pair shadow share in figure 5 is a sanity check that confirms it). The photoclinometry literature (team review) also notes
+  that albedo correction matters much less at high incidence angles (train sun 10–30° = 60–80°
+  incidence). Figure 5 (left) shows the shadow share as a function of the window size.
+
+### 6.3 Crater depth removed by the high-pass
+- **Cause:** a 3 km high-pass removes most of a 4 km crater's depth, so its rim casts too short a
+  shadow.
+- **Fix:** 8 km. Fixes 6.2 and 6.3 together raised the shadow share from 5.1 % to 9.7 %, and the
+  synthetic shadow overlap from 0.38–0.54 to 0.74–0.84.
+
+### 6.4 Thin streak shadows from overexposed pixels
+- **Symptom:** with larger windows, long single-row black streaks appeared, e.g. right of the
+  crater and on both sides of the bright patch (figure 3, "+ larger windows").
+- **Cause:** overexposed pixels are clipped to the maximum slope, which can be close to 90° − e.
+  Their $\tan s$ is huge, so the integrated height jumps within a single row, and that one row
+  then casts a long, thin shadow.
+- **Fix:** cap recovered slopes at ±40° (lunar crater walls rarely exceed ~35°, the angle of
+  repose) and smooth the height over 5 rows instead of 3. The streaks disappear; real-pair shadow
+  share 9.6 % (vs 9.7 %), and the synthetic scores change by at most 0.01.
+
+### 6.5 Overexposed regions stay overexposed
+**Not fixed, a limitation.** Where the input is saturated, its true brightness is unknown. The
+relit image keeps a bright blob where the real low-sun frame shows normal, dimmer terrain
+(figure 3, bottom right). In the frames we checked it affects < 0.3 % of pixels (the `clipped` share in `diag`).
+
+### 6.6 Sun-side margin
+Pixels near the sun-side edge have no terrain upstream in the image, so shadows cast from outside
+the frame are missing. We relight **whole 512×512 frames** (4 crops stitched), which halves the
+affected area compared with relighting single crops. The remaining margin is excluded from all
+metrics (48–64 px). For training it only means slightly too few shadows near one edge; the labels
+remain correct.
+
+### 6.7 Morning vs evening orientation
+Handled by `canonicalize`. Verified two ways: on real frames (lit slopes face the sun), and
+exactly in the synthetic test, where a morning frame gives precisely the mirrored result of the
+evening frame (max difference 0).
+
+### 6.8 The relief scale is not pinned down yet
+Photoclinometry is known to get the overall relief scale wrong, typically by 10–20 % even in good
+cases, and the brightness exponent $n$ and a relief gain trade off against each other: several
+combinations give the right shadow share (figure 5). Instead of pinning one value against the
+dataset, the relief gain is **randomized over 0.7–1.3** per relit copy, so the model sees both
+under- and overestimated relief.
+
+## 7. Validation
+
+### 7.1 Synthetic terrain with known heights
+
+![synthetic](figures/12_relight_synthetic_grid.png)
+
+*Figure 4. Fake terrain (craters with depth 0.2 D and rims 0.04 D on rolling ground) rendered at
+20° with $n = 2$, then relit to 10°, 7°, 4° and compared with the true rendering at that sun.*
+
+Scores outside a 64 px sun-side margin: Pearson r / shadow IoU.
+
+| target sun | do nothing | low-sun shading | relighting, first version | **relighting, final** |
+|---|---|---|---|---|
+| 10° | 0.90 / 0.36 | 0.91 / 0.46 | 0.93 / 0.43 | **0.96 / 0.83** |
+| 7° | 0.82 / 0.22 | 0.84 / 0.36 | 0.87 / 0.07 | **0.93 / 0.78** |
+| 4° | 0.69 / 0.12 | 0.71 / 0.33 | 0.77 / 0.00 | **0.89 / 0.74** |
+
+The true shadow share is 13 % at 10°, 22 % at 7° and 39 % at 4°. Synthetic terrain has no noise
+and no albedo variation, so these are upper bounds; the real-pair tests are the real check.
+
+### 7.2 Real pairs: shadow share (no alignment needed; sanity check, not a target)
+
+![calibration](figures/13_relight_calibration.png)
+
+*Figure 5. 20 train pairs of the same ground and the same sun side, mean sun 23.8° → 11.9°. Left:
+shadow share of the relit frames vs the flat-field window. Right: each version against the real
+low-sun frames.*
+
+| | shadow share |
+|---|---|
+| high-sun input | 1.6 % |
+| low-sun shading | 6.1 % |
+| relighting: first version → final | 4.3 % → 5.1 % → 9.7 % → **9.6 %** |
+| **real low-sun frames** | **9.1 %** |
+
+### 7.3 Visual comparison
+
+![preview](figures/08_relight_real_preview.png)
+
+*Figure 6. Three real high-sun frames relit to the sun of a real low-sun frame of the same ground
+(rightmost column; not aligned in this figure).*
+
+## 8. Quantitative pair test (aligned, no neural network; sanity check, not a target)
+
+These real low-sun frames are the organizers' renderer output. Per the design principle, this
+test only checks that relighting produces *plausible* low-sun images without gross failures. It
+is not used to tune parameters or to decide whether the augmentation is kept.
+
+Shadow share (7.2) only counts shadow pixels; it doesn't check whether the shadows are in the
+right places. So for each pair we:
+
+1. **Align** the relit frame onto the real low-sun frame: rescale by the ratio of the pixel sizes
+   (the frames were taken from different altitudes; up to ~8 % in our pairs), then find the remaining offset
+   by phase correlation. This takes the correlation between the two *real* frames from 0.08–0.59
+   (unaligned) to 0.89–0.98 (aligned).
+2. **Measure** on the overlap, after the same p99 normalization the model sees
+   ([`landing/relight_eval.py`](../landing/relight_eval.py)):
+   - Pearson r and SSIM (structural similarity)
+   - shadow IoU
+   - shadow-share difference
+   - median shadow length along the sun direction, relit / real (shadow length ∝ relief, so this
+     measures the relief scale)
+   - Wasserstein distance between the brightness histograms
+3. **Fit** $n$ and the relief gain on **train** pairs; **report** on **val** pairs (different
+   ground).
+
+### 8.1 Results
+
+28 train pairs and 10 val pairs passed the alignment check (aligned correlation of the raw frames
+≥ 0.7). Mean sun: train 24.1° → 11.8°, val 23.8° → 11.2°.
+
+**Sensitivity on train pairs** (a grid run to see how much the photometric parameters matter;
+the values are *not* adopted). The optimum is a broad plateau: $n$ = 1.5–2.5 with a relief gain of
+0.75–1.0 all reach a shadow IoU of 0.64–0.67. The current defaults ($n = 2$, gain 1.0: 0.657) are
+practically tied with the best ($n = 1.5$, gain 0.75: 0.666). $n = 1$ with gain ≥ 1 is clearly
+worse (0.39–0.57). The flatness of this plateau supports randomizing $n$ and the gain: no single
+value is clearly right, so the model should not depend on one.
+
+**Held-out val pairs** (mean of 10; shadow share and length are relit vs real):
+
+| method | r | SSIM | shadow IoU | shadow share diff | shadow length ratio | histogram W1 |
+|---|---|---|---|---|---|---|
+| do nothing | **0.932** | 0.762 | 0.211 | −13.5 pts | 1.30 | 0.110 |
+| low-sun shading | 0.892 | 0.822 | 0.514 | −7.1 pts | **0.98** | **0.034** |
+| relighting (defaults) | 0.920 | 0.848 | **0.575** | +3.9 pts | 1.18 | 0.046 |
+| relighting ($n = 1.5$, gain 0.75) | 0.927 | **0.862** | 0.563 | **+2.6 pts** | 1.10 | 0.040 |
+
+**Per pair**, relighting (defaults) vs low-sun shading:
+
+| pair | sun | shadow IoU: low-sun shading | relighting | shadow share diff: low-sun shading | relighting |
+|---|---|---|---|---|---|
+| 0 | 25° → 10° | 0.47 | 0.41 | +4.9 | +11.1 |
+| 1 | 23° → 12° | 0.65 | 0.68 | +0.5 | +1.3 |
+| 2 | 25° → 10° | 0.13 | **0.63** | −61.5 | **−20.6** |
+| 3 | 24° → 11° | 0.57 | 0.54 | +0.6 | +3.4 |
+| 4 | 29° → 14° | 0.48 | **0.66** | −5.6 | +4.8 |
+| 5 | 20° → 12° | 0.56 | **0.75** | +0.6 | +0.2 |
+| 6 | 20° → 12° | 0.66 | 0.65 | −0.7 | +5.6 |
+| 7 | 28° → 10° | 0.53 | 0.52 | +1.3 | +5.9 |
+| 8 | 22° → 11° | 0.45 | 0.40 | −1.6 | −2.1 |
+| 9 | 22° → 10° | 0.62 | 0.52 | −9.4 | **+29.2** |
+
+Median difference (relighting − low-sun shading): shadow IoU −0.009, SSIM +0.005. Relighting
+wins 4/10 pairs on IoU and 5/10 on SSIM.
+
+**Interpretation.**
+
+1. **Both augmentations make high-sun images far more like real low-sun images than doing
+   nothing** (shadow IoU ≈ 0.5–0.6 vs 0.21; shadow amount off by a few points instead of 13.5).
+2. **For a typical pair at 10–12° they are on par.** At that sun, most new shadow is still
+   *self-shadow*, which low-sun shading also produces.
+3. **Relighting wins where cast shadows dominate.** In pair 2, about 70 % of the real frame is
+   in shadow. Relighting gets IoU 0.63, low-sun shading 0.13, because a shading model cannot
+   create large cast shadows.
+4. **Relighting sometimes overshoots** (pair 9: +29 points, pair 0: +11). The relief scale varies
+   per frame, and a single global gain can't capture that. A per-frame check could catch it
+   (e.g. limit the relit shadow share to a physically plausible range), or such frames could be
+   skipped.
+5. **The decisive regime can't be tested on real data.** Real frames only go down to 10° sun.
+   At 4–7°, where cast shadows dominate (figure 1, table 2.3), only synthetic terrain can be
+   used, and there relighting is far ahead (shadow IoU 0.74–0.78 vs 0.33–0.36), but synthetic
+   terrain is idealized.
+
+**Verdict:** the sanity check passes. Relit images are plausible, as close to real low-sun frames
+as the simpler low-sun shading, and the only ones with realistic large cast shadows. Whether
+relighting is *kept* is decided by the model alone: rotation + relighting vs rotation + low-sun
+shading vs rotation, compared on the rotated, held-out validation sets.
+
+## 9. Design decisions
+
+- **No external elevation data, anywhere.** The public lunar elevation model (SLDEM2015) would
+  make relighting trivial, but the labels are computed from it and the hidden test renders the
+  same kind of terrain. Using it would be label leakage, also as a validation "oracle".
+  Everything comes from the image.
+- **Lower the sun only** (section 4).
+- **Whole frames, not crops** (section 6.6); normalize and split into crops only at the end.
+- **Offline**: relighting is CPU-heavy (a Python loop over 512 columns, ×5 for soft shadow edges),
+  so it is done once rather than inside the training loop. The plan is to precompute 1–2 relit copies per frame at random $e_2 \in [4°, 10°]$ and mix them
+  into training with probability $p$, followed by rotation.
+- **Randomize, don't fit** the photometric parameters (design principle; `RelightRanges`).
+- **Decide by model robustness:** relighting is kept only if it improves the model's AUC on the
+  rotated, held-out validation sets. Image similarity to the dataset is never the criterion.
+
+## 10. Open issues and next steps
+
+1. Add a per-frame guard against overshooting relief (section 8.1, point 4), e.g. redraw the
+   parameters if the relit shadow share is physically implausible for the target sun.
+2. Opposite-side pairs (relight a west-lit frame to an east-lit one): a stronger test, because
+   photoclinometry recovers the *signed* slope.
+3. Relit copies are precomputed with randomized parameters (`precompute_relit.py`: 2 per train
+   frame, 1 per val frame). Next: train rotation + relighting vs rotation alone vs rotation +
+   low-sun shading, and compare on the rotated validation sets.
+4. **Monte Carlo robustness campaign** (as in a GNC dispersion analysis): sample sun elevation,
+   sun direction and photometry for held-out frames, run the *model*, and plot AUC against
+   each dispersed parameter. This shows where performance degrades, not how well images match.
+5. A **relit validation set** at 4–10°: the only test-like conditions we can create. Caveat: a set
+   built with one augmentation flatters models trained with it. Score each augmentation on the
+   *other* method's synthetic set (cross-evaluation), and trust the real rotated sets most.
+6. Overexposed regions (6.5): could be inpainted from their surroundings before relighting.
+
+## Parameter reference (`RelightParams`, final defaults)
+
+| parameter | default | meaning |
+|---|---|---|
+| `n` | 2.0 | brightness exponent, $I \propto \sin^n(e + s)$ |
+| `floor_frac` | 0.02 | shadow floor as a fraction of the flat-ground level |
+| `shadow_frac` | 0.12 | input pixels below this × flat level count as shadow |
+| `flat_win` | 127 px | window of the flat-ground level (section 6.2) |
+| `hp_km` | 8 km | high-pass window on the recovered relief (6.3) |
+| `smooth_rows` | 5 | vertical smoothing of the relief (6.4) |
+| `max_slope_deg` | 40° | slope cap (6.4) |
+| `soft_deg` | 0.26° | sun-disk radius for soft shadow edges |
+| `relief_gain` | 1.0 | scale on the recovered relief (6.8) |
+| `floor_dims` | True | floor dims with the sun (6.1); False only for ablation |
+
+**Randomized per relit copy** (`RelightRanges`, domain randomization):
+
+| parameter | range | why |
+|---|---|---|
+| `n` | 1.0–2.0 | lunar-Lambert-like (≈ 1) to a renderer applying cos i twice (≈ 2) |
+| `relief_gain` | 0.7–1.3 | photoclinometry's known relief-scale error |
+| `floor_frac` | 0–0.05 | no to some indirect light in shadows |
+| target sun `e2` | 3–15°, at least 3° below the source | low-sun landing window (Apollo ~5–14°), widened |
+
+## Code map
+
+| file | role |
+|---|---|
+| [`landing/relight.py`](../landing/relight.py) | frames, canonicalization, forward model, inversion, relighting |
+| [`landing/relight_eval.py`](../landing/relight_eval.py) | pair finding, alignment, pair metrics |
+| [`precompute_relit.py`](../precompute_relit.py) | randomized relit copies of every frame for training |
+| [`explore/relight_synthetic_test.py`](relight_synthetic_test.py) | synthetic unit test |
+| [`explore/relight_real_preview.py`](relight_real_preview.py) | figure 6 |
+| [`explore/relight_calibrate_shadows.py`](relight_calibrate_shadows.py) | full parameter grid on shadow share |
+| [`explore/relight_pair_eval.py`](relight_pair_eval.py) | aligned pair test (section 8) |
+| [`explore/relight_doc_figures.py`](relight_doc_figures.py) | figures 1–5 and the ablation numbers |
+
+## References
+
+- A. S. McEwen (1991), *Photometric functions for photoclinometry and other applications*, Icarus 92.
+- B. Hapke (2012), *Theory of Reflectance and Emittance Spectroscopy*, 2nd ed., Cambridge University Press.
+- Selene v4 release README (dataset construction, label definition, SLDEM2015 and CORTO/Blender rendering).
+- Team research notes on the renderer's shader stack and on the photoclinometry literature (this repository).

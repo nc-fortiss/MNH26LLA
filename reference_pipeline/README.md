@@ -22,13 +22,21 @@ reference_pipeline/
 │   ├── data.py              float16 → uint8 caching, train/val loading, tf.data + augmentation
 │   ├── model.py             the v1-compliant network (each design rule commented)
 │   ├── metrics.py           masked loss, AUC, recall at 1 % false-positive rate
-│   └── akida_tools.py       quantize → convert → map onto a virtual AKD1000 → simulate
+│   ├── akida_tools.py       quantize → convert → map onto a virtual AKD1000 → simulate
+│   ├── stress.py            test-like validation sets: rotated val, low-sun val (see below)
+│   ├── preprocess.py        the per-crop p99 → uint8 normalisation (numpy only)
+│   ├── relight.py           physics relighting to a lower sun (photoclinometry, cast shadows)
+│   └── relight_eval.py      aligned comparison of relit vs real low-sun frames (sanity check)
 ├── notebooks/               01_pipeline_walkthrough.ipynb: every step with pictures (outputs saved)
-├── explore/                 data figures + Akida v1 hardware notes (start with *_explained.md)
+├── explore/                 notes + figures: data, Akida v1 rules, augmentation concepts,
+│                            relighting.md (full relighting write-up)
 ├── prepare_data.py          step 1: build the uint8 cache (once)
+├── precompute_relit.py      step 1b (optional): randomized relit copies for --augment ...+relight
 ├── train.py                 step 2: float → PTQ → QAT → Akida, scored after every stage
-└── runs/<run-name>/         one folder per experiment (config, weights, model.fbz, results, history);
-                             only runs/baseline is committed
+├── evaluate.py              score any .fbz on plain + test-like val sets (incl. reference models)
+├── run_on_akida.py          step 3: run a .fbz on the physical AKD1000 (simulator if no board)
+└── runs/<run-name>/         one folder per experiment; committed: results/config/history only
+                             (weights only for runs/baseline)
 ```
 
 **How to read it:** start with [train.py](train.py). It is the story of one experiment, and each
@@ -64,6 +72,9 @@ python prepare_data.py
 python train.py --quick                    # 2-minute smoke test of every stage
 python train.py                            # reference-size baseline (14k params)
 python train.py --run-name ctx2 --extra-blocks 128 128     # + 2 context blocks at 16×16
+python train.py --augment rot+lowsun       # augmentations: none | flip_rot90 | rot | lowsun | relight (+)
+python precompute_relit.py && python train.py --augment rot+relight
+python evaluate.py runs/ctx2 --reference   # compare on the test-like val sets
 python train.py -h                         # all options
 ```
 
@@ -74,13 +85,33 @@ pick the interpreter `~/.venvs/akida-gpu/bin/python`. Notebooks can use the kern
 **On the GPU server:** the same code runs inside the Apptainer image. Set
 `LANDING_DATA=~/data/release_v4` so it finds the data there.
 
+## Results so far (val AUC from the Akida simulator; one seed each, seed noise ≈ 0.001)
+
+Choose models by **val rotated** / **val low-sun rotated** (`landing/stress.py`): on the
+organizers' 9 reference models these rank like their test results (rank correlation +0.78),
+while plain val doesn't (+0.02, ranks augmentations backwards).
+
+| run | augment | params | NPs (min) | plain val | val rotated | val low-sun rotated |
+|---|---|---|---|---|---|---|
+| baseline | flip_rot90 | 14k | 9 | 0.934 | 0.900 | 0.896 |
+| rot | rot | 14k | 9 | 0.927 | 0.908 | 0.904 |
+| rot_lowsun | rot+lowsun (4–10°) | 14k | 9 | 0.926 | 0.907 | 0.902 |
+| rot_ctx2 | rot, +2 blocks at 16×16 | 50k | 11 | 0.935 | 0.918 | 0.912 |
+| rot_big | rot, ×2 width + 2 blocks | 188k | 18 | 0.938 | 0.921 | 0.916 |
+
+Augmentation write-ups: [explore/augmentation_concepts.md](explore/augmentation_concepts.md),
+[explore/relighting.md](explore/relighting.md). The offline rotation datasets in
+[`../preprocess/`](../preprocess/README.md) train with `--augment none`; `landing/data.py` maps their
+rows back to the original crops' sun elevation (row r → crop r % 5972).
+
 ## Things to know
 
 - **Val is not test.** Test images have a lower sun (4–10°) and random camera roll; val has
   neither. Use val for early stopping and the learning rate, *not* for choosing augmentations
-  (see the release README §5). A harder validation set is on the plan for tomorrow.
-- **Augmentation.** The default `flip_rot90` uses exact 90° rotations and mirrors, so the labels
-  stay perfect. Arbitrary-angle rotation, which matches the test roll better, comes tomorrow.
+  (see the release README §5). Use the rotated val sets in `landing/stress.py` instead.
+- **Augmentation.** The default is now `rot` (any angle + mirror, rotated online; corner cells
+  that leave the image are masked). Physics relighting and low-sun shading are randomized over a
+  3–15° sun range; see the design principle in [explore/relighting.md](explore/relighting.md).
 - **"NPs".** The script reports both the minimal NP count and the default-mode count. The
   reference's "69 of 78" is the default mode (see the constraints note §5).
 - **No board yet.** Akida scores come from the simulator, which is bit-exact with the chip.

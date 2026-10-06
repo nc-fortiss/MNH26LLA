@@ -1,0 +1,211 @@
+{
+  "train_grid": {
+    "n=1.5 gain=0.75": {
+      "sun_from": 24.107,
+      "sun_to": 11.7993,
+      "r": 0.9246,
+      "ssim": 0.8655,
+      "shadow_iou": 0.6665,
+      "shadow_share": 0.0117,
+      "shadow_len": 1.0488,
+      "hist_w1": 0.0368
+    },
+    "n=2.0 gain=1.0": {
+      "sun_from": 24.107,
+      "sun_to": 11.7993,
+      "r": 0.9206,
+      "ssim": 0.8566,
+      "shadow_iou": 0.6574,
+      "shadow_share": 0.0155,
+      "shadow_len": 1.072,
+      "hist_w1": 0.0432
+    },
+    "n=1.5 gain=1.0": {
+      "sun_from": 24.107,
+      "sun_to": 11.7993,
+      "r": 0.9224,
+      "ssim": 0.8643,
+      "shadow_iou": 0.6539,
+      "shadow_share": 0.0168,
+      "shadow_len": 1.0878,
+      "hist_w1": 0.035
+    },
+    "n=2.0 gain=0.75": {
+      "sun_from": 24.107,
+      "sun_to": 11.7993,
+      "r": 0.9193,
+      "ssim": 0.8543,
+      "shadow_iou": 0.6529,
+      "shadow_share": 0.0126,
+      "shadow_len": 1.0565,
+      "hist_w1": 0.0448
+    },
+    "n=2.5 gain=1.0": {
+      "sun_from": 24.107,
+      "sun_to": 11.7993,
+      "r": 0.9186,
+      "ssim": 0.85,
+      "shadow_iou": 0.6508,
+      "shadow_share": 0.0158,
+      "shadow_len": 1.0744,
+      "hist_w1": 0.0481
+    },
+    "n=2.5 gain=0.75": {
+      "sun_from": 24.107,
+      "sun_to": 11.7993,
+      "r": 0.9158,
+      "ssim": 0.8467,
+      "shadow_iou": 0.6405,
+      "shadow_share": 0.0135,
+      "shadow_len": 1.0625,
+      "hist_w1": 0.0495
+    },
+    "n=2.5 gain=1.25": {
+      "sun_from": 24.107,
+      "sun_to": 11.7993,
+      "r": 0.9141,
+      "ssim": 0.8512,
+      "shadow_iou": 0.639,
+      "shadow_share": 0.0185,
+      "shadow_len": 1.1105,
+      "hist_w1": 0.0456
+    },
+    "n=2.0 gain=1.25": {
+      "sun_from": 24.107,
+      "sun_to": 11.7993,
+      "r": 0.9145,
+      "ssim": 0.856,
+      "shadow_iou": 0.6374,
+      "shadow_share": 0.0196,
+      "shadow_len": 1.117,
+      "hist_w1": 0.0407
+    },
+    "n=1.0 gain=0.75": {
+      "sun_from": 24.107,
+      "sun_to": 11.7993,
+      "r": 0.9277,
+      "ssim": 0.868,
+      "shadow_iou": 0.6303,
+      "shadow_share": 0.0137,
+      "shadow_len": 1.023,
+      "hist_w1": 0.0228
+    },
+    "n=2.5 gain=1.5": {
+      "sun_from": 24.107,
+      "sun_to": 11.7993,
+      "r": 0.9055,
+      "ssim": 0.8508,
+      "shadow_iou": 0.6189,
+      "shadow_share": 0.0216,
+      "shadow_len": 1.1489,
+      "hist_w1": 0.0424
+    },
+    "n=1.5 gain=1.25": {
+      "sun_from": 24.107,
+      "sun_to": 11.7993,
+      "r": 0.9113,
+      "ssim": 0.858,
+      "shadow_iou": 0.6077,
+      "shadow_share": 0.0256,
+      "shadow_len": 1.1859,
+      "hist_w1": 0.0334
+    },
+    "n=2.0 gain=1.5": {
+      "sun_from": 24.107,
+      "sun_to": 11.7993,
+      "r": 0.9039,
+      "ssim": 0.8524,
+      "shadow_iou": 0.6073,
+      "shadow_share": 0.025,
+      "shadow_len": 1.2454,
+      "hist_w1": 0.038
+    },
+    "n=1.0 gain=1.0": {
+      "sun_from": 24.107,
+      "sun_to": 11.7993,
+      "r": 0.9132,
+      "ssim": 0.8525,
+      "shadow_iou": 0.569,
+      "shadow_share": 0.0296,
+      "shadow_len": 1.1341,
+      "hist_w1": 0.0236
+    },
+    "n=1.5 gain=1.5": {
+      "sun_from": 24.107,
+      "sun_to": 11.7993,
+      "r": 0.8949,
+      "ssim": 0.8464,
+      "shadow_iou": 0.5486,
+      "shadow_share": 0.0383,
+      "shadow_len": 1.3647,
+      "hist_w1": 0.0328
+    },
+    "n=1.0 gain=1.25": {
+      "sun_from": 24.107,
+      "sun_to": 11.7993,
+      "r": 0.8884,
+      "ssim": 0.8288,
+      "shadow_iou": 0.479,
+      "shadow_share": 0.0535,
+      "shadow_len": 1.392,
+      "hist_w1": 0.0261
+    },
+    "n=1.0 gain=1.5": {
+      "sun_from": 24.107,
+      "sun_to": 11.7993,
+      "r": 0.8594,
+      "ssim": 0.8002,
+      "shadow_iou": 0.3923,
+      "shadow_share": 0.0816,
+      "shadow_len": 1.5355,
+      "hist_w1": 0.0301
+    }
+  },
+  "best_on_train": "n=1.5 gain=0.75",
+  "val": {
+    "raw (do nothing)": {
+      "sun_from": 23.7689,
+      "sun_to": 11.2089,
+      "r": 0.9319,
+      "ssim": 0.7619,
+      "shadow_iou": 0.2105,
+      "shadow_share": -0.1351,
+      "shadow_len": 1.2994,
+      "hist_w1": 0.1096
+    },
+    "low-sun shading": {
+      "sun_from": 23.7689,
+      "sun_to": 11.2089,
+      "r": 0.8917,
+      "ssim": 0.8221,
+      "shadow_iou": 0.5135,
+      "shadow_share": -0.0709,
+      "shadow_len": 0.9843,
+      "hist_w1": 0.0339
+    },
+    "relight (defaults)": {
+      "sun_from": 23.7689,
+      "sun_to": 11.2089,
+      "r": 0.9204,
+      "ssim": 0.8481,
+      "shadow_iou": 0.5751,
+      "shadow_share": 0.0389,
+      "shadow_len": 1.1819,
+      "hist_w1": 0.0458
+    },
+    "relight best-on-train (n=1.5 gain=0.75)": {
+      "sun_from": 23.7689,
+      "sun_to": 11.2089,
+      "r": 0.9268,
+      "ssim": 0.862,
+      "shadow_iou": 0.5632,
+      "shadow_share": 0.0256,
+      "shadow_len": 1.1016,
+      "hist_w1": 0.0395
+    }
+  },
+  "n_pairs": {
+    "train": 28,
+    "val": 10
+  }
+}

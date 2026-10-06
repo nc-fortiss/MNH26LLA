@@ -3,6 +3,8 @@
     python train.py                                  # reference-size baseline
     python train.py --run-name wide --widths 32 64 128 --extra-blocks 128 128
     python train.py --quick                          # 2-minute smoke test
+    python train.py --run-name rot_lowsun --augment rot+lowsun
+    python train.py --run-name rot_relight --augment rot+relight   (after precompute_relit.py)
 
 Stages (each is scored on val, so you can see where accuracy is lost):
   1. float     train the normal 32-bit Keras model
@@ -29,7 +31,7 @@ import tf_keras as keras
 for gpu in tf.config.list_physical_devices("GPU"):                 # don't grab all 6 GB up front
     tf.config.experimental.set_memory_growth(gpu, True)
 
-from landing import akida_tools, data
+from landing import akida_tools, data, stress
 from landing.config import Config
 from landing.metrics import ValScores, masked_bce, scores
 from landing.model import build_model, receptive_field
@@ -46,7 +48,9 @@ def parse_args() -> Config:
     p.add_argument("--epochs", type=int, default=c.epochs)
     p.add_argument("--batch-size", type=int, default=c.batch_size)
     p.add_argument("--lr", type=float, default=c.lr)
-    p.add_argument("--augment", default=c.augment, choices=["none", "flip_rot90"])
+    p.add_argument("--augment", default=c.augment, help="none | flip_rot90 | rot | lowsun, combine with +")
+    p.add_argument("--lowsun-p", type=float, default=c.lowsun_p)
+    p.add_argument("--relight-p", type=float, default=c.relight_p)
     p.add_argument("--qat-epochs", type=int, default=c.qat_epochs)
     p.add_argument("--qat-lr", type=float, default=c.qat_lr)
     p.add_argument("--akida-eval-n", type=int, default=c.akida_eval_n)
@@ -83,7 +87,9 @@ def main():
 
     limit = (256, 128) if cfg.quick else (None, None)
     train, val = data.load("train", limit[0]), data.load("val", limit[1])
-    train_ds = data.make_dataset(train, cfg.batch_size, shuffle=True, augment=cfg.augment, seed=cfg.seed)
+    relit = data.load_relit("train", limit[0]) if "relight" in cfg.augment else None
+    train_ds = data.make_dataset(train, cfg.batch_size, shuffle=True, augment=cfg.augment, seed=cfg.seed,
+                                 lowsun_p=cfg.lowsun_p, relit=relit, relight_p=cfg.relight_p)
     print(f"train {len(train['x'])} crops | val {len(val['x'])} crops | base rate {train['y'].mean():.3f}")
     results, t0 = {}, time.time()
 
@@ -118,6 +124,11 @@ def main():
     results["akida"] = scores(a_logits, val["y"][:n], val["valid"][:n])
     results["akida"]["max_abs_diff_vs_qat"] = float(np.abs(a_logits - q_logits[:n]).max())
     print("akida:", results["akida"])
+
+    # 5. harder, test-like val sets (rotation, low sun) -- what we choose augmentations by ---
+    if not cfg.quick:
+        results["stress"] = stress.evaluate_fbz(fbz, stress.build(val))
+        stress.print_table({cfg.run_name: results["stress"]})
 
     results["params"], results["minutes"] = int(model.count_params()), round((time.time() - t0) / 60, 1)
     (out / "results.json").write_text(json.dumps(results, indent=2))

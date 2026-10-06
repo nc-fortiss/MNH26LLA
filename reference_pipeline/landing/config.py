@@ -29,7 +29,9 @@ class Config:
     epochs: int = 40
     batch_size: int = 32
     lr: float = 2e-3
-    augment: str = "flip_rot90"             # "none" | "flip_rot90" (exact, label-preserving)
+    augment: str = "rot"                    # "none" or "+"-combination of flip_rot90 / rot / lowsun / relight
+    lowsun_p: float = 0.5                   # share of crops given the low-sun look (when "lowsun" is on)
+    relight_p: float = 0.5                  # share of crops replaced by a relit copy (when "relight" is on)
 
     # --- quantization + QAT (Akida v1 rules) ---
     calib_samples: int = 1024

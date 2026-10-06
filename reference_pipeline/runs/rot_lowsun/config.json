@@ -1,0 +1,22 @@
+{
+  "run_name": "rot_lowsun",
+  "seed": 0,
+  "stem_filters": 16,
+  "widths": [
+    32,
+    64,
+    128
+  ],
+  "extra_blocks": [],
+  "epochs": 40,
+  "batch_size": 32,
+  "lr": 0.002,
+  "augment": "rot+lowsun",
+  "lowsun_p": 0.5,
+  "calib_samples": 1024,
+  "qat_epochs": 10,
+  "qat_lr": 0.0001,
+  "akida_eval_n": 0,
+  "quick": false,
+  "extra": {}
+}

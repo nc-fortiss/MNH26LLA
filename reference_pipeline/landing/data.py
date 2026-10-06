@@ -4,17 +4,14 @@ The chip takes uint8 pixels, so we do the README's normalisation (divide each cr
 99th percentile, clip to [0, 1]) once, scale to 0..255 and cache the result. Training and Akida
 then see exactly the same integers.
 """
+import math
+
 import numpy as np
+import pandas as pd
 import tensorflow as tf
 
 from .config import CACHE_DIR, DATA_DIR
-
-
-def to_uint8(x: np.ndarray) -> np.ndarray:
-    """(N, H, W) float radiance -> (N, H, W) uint8, per-crop p99 normalisation."""
-    x = x.astype(np.float32)
-    p99 = np.percentile(x.reshape(len(x), -1), 99, axis=1)[:, None, None]
-    return np.round(np.clip(x / np.maximum(p99, 1e-6), 0, 1) * 255).astype(np.uint8)
+from .preprocess import to_uint8  # noqa: F401  (re-exported: landing.data.to_uint8 keeps working)
 
 
 def prepare(split: str, chunk: int = 256) -> None:
@@ -35,7 +32,8 @@ def prepare(split: str, chunk: int = 256) -> None:
 
 
 def load(split: str, limit: int | None = None) -> dict:
-    """Return x (N,256,256,1) uint8, y (N,16,16) uint8 and valid (N,16,16) uint8."""
+    """Return x (N,256,256,1) uint8, y (N,16,16) uint8, valid (N,16,16) uint8 and
+    sun (N,) float32 = sun elevation in degrees (needed by the low-sun augmentation)."""
     d = CACHE_DIR / split
     if not (d / "x.npy").exists():
         raise FileNotFoundError(f"{d} missing - run `python prepare_data.py` first")
@@ -44,7 +42,17 @@ def load(split: str, limit: int | None = None) -> dict:
         "x": np.load(d / "x.npy")[n][..., None],                    # add the channel axis Keras expects
         "y": np.load(d / "y.npy")[n],
         "valid": np.load(d / "valid.npy")[n],
+        "sun": _sun_for(split, len(np.load(d / "y.npy", mmap_mode="r")))[n],
     }
+
+
+def _sun_for(split: str, n_rows: int) -> np.ndarray:
+    """Sun elevation per cached row. Augmented datasets (e.g. preprocess/rotation) store blocks of
+    the original crops in the original order, so row r belongs to original crop r % n_original."""
+    sun = pd.read_csv(DATA_DIR / split / "index.csv").sun_elevation_deg.to_numpy(np.float32)
+    if n_rows % len(sun):
+        raise ValueError(f"{n_rows} cached rows are not a multiple of the {len(sun)} original crops")
+    return sun[np.arange(n_rows) % len(sun)]
 
 
 def pack_target(y: np.ndarray, valid: np.ndarray) -> np.ndarray:
@@ -52,24 +60,147 @@ def pack_target(y: np.ndarray, valid: np.ndarray) -> np.ndarray:
     return np.stack([y, valid], axis=-1).astype(np.float32)        # (N, 16, 16, 2)
 
 
+# ---------------------------------------------------------------- augmentation
+# All functions work on ONE sample: x (256,256,1) uint8 image, t (16,16,2) float32 target
+# (channel 0 = label, channel 1 = valid). Photometric changes leave t alone (labels come from
+# the terrain, not the image); geometric changes must move t exactly like x.
+
 def _flip_rot90(x, t):
     """Random 90-degree rotation + mirror. Exact for a square crop and its label grid,
-    so no cell becomes invalid (arbitrary-angle rotation is tomorrow's topic)."""
+    so no cell becomes invalid."""
     k = tf.random.uniform([], 0, 4, dtype=tf.int32)
     x, t = tf.image.rot90(x, k), tf.image.rot90(t, k)
+    return _random_flip(x, t)
+
+
+def _random_flip(x, t):
     flip = tf.random.uniform([]) < 0.5
     x = tf.cond(flip, lambda: tf.image.flip_left_right(x), lambda: x)
     t = tf.cond(flip, lambda: tf.image.flip_left_right(t), lambda: t)
     return x, t
 
 
-def make_dataset(split_data: dict, batch_size: int, shuffle: bool, augment: str = "none", seed: int = 0):
-    ds = tf.data.Dataset.from_tensor_slices(
-        (split_data["x"], pack_target(split_data["y"], split_data["valid"])))
+def _warp(img, angle, interpolation):
+    """Rotate an (n, n, c) float image by `angle` radians about its centre; outside = 0."""
+    n = img.shape[0]
+    c = (n - 1) / 2                                                 # centre in pixel coordinates
+    cos, sin = tf.cos(angle), tf.sin(angle)
+    # output pixel (x, y) is read from input (cos*dx - sin*dy + c, sin*dx + cos*dy + c)
+    m = tf.stack([cos, -sin, c - cos * c + sin * c, sin, cos, c - sin * c - cos * c, 0.0, 0.0])
+    out = tf.raw_ops.ImageProjectiveTransformV3(
+        images=img[None], transforms=m[None], output_shape=tf.constant([n, n]), fill_value=0.0,
+        interpolation=interpolation, fill_mode="CONSTANT")
+    return out[0]
+
+
+def rotate(x, t, angle):
+    """Rotation augmentation ("rot"). Rotate image and target grid by the same angle (radians). The image is
+    interpolated smoothly; each label cell takes the label of the nearest original cell. Cells
+    not completely inside the rotated image (the corners) become invalid."""
+    angle = tf.cast(angle, tf.float32)
+    xr = _warp(tf.cast(x, tf.float32), angle, "BILINEAR")
+    inside = _warp(tf.ones((256, 256, 1)), angle, "NEAREST")                     # 1 = real image
+    cell_inside = tf.reduce_min(tf.reshape(inside, (16, 16, 16, 16)), axis=[1, 3])  # all 16x16 px inside?
+    tr = _warp(t, angle, "NEAREST")
+    t_new = tf.stack([tr[..., 0], tr[..., 1] * cell_inside], axis=-1)
+    return tf.cast(tf.round(xr), tf.uint8), t_new
+
+
+def low_sun(x, e1_deg, e2_deg, window: int = 31):
+    """Low-sun shading augmentation ("lowsun"): first-order physics of lowering the sun from e1 to
+    e2 (degrees).
+
+    Brightness ~ sin(e + s) for a slope s along the sun direction, so relative to flat ground
+    I/I_flat ~ 1 + s*cot(e). Lowering the sun multiplies every brightness variation by
+    g = cot(e2)/cot(e1) = tan(e1)/tan(e2). Where the result drops below 0 the slope faces away
+    from the sun by more than e2: self-shadow, black. The "flat" level is a local mean over
+    `window` px, which also absorbs albedo changes. Cast shadows are NOT modelled (see landing/relight.py).
+    Input/output are uint8 crops after the per-crop p99 normalisation; output is re-normalised."""
+    f = tf.cast(x, tf.float32)
+    flat = tf.nn.avg_pool2d(f[None], window, 1, "SAME")[0]          # local mean brightness
+    g = tf.tan(tf.cast(e1_deg, tf.float32) * math.pi / 180) / tf.tan(tf.cast(e2_deg, tf.float32) * math.pi / 180)
+    rel = f / tf.maximum(flat, 1.0)
+    f2 = flat * tf.maximum(1.0 + g * (rel - 1.0), 0.0)              # stronger shading, self-shadow -> 0
+    p99 = tf.reduce_min(tf.math.top_k(tf.reshape(f2, [-1]), k=656).values)   # 1 % of 65,536 px
+    out = tf.clip_by_value(f2 / tf.maximum(p99, 1e-3), 0.0, 1.0) * 255.0
+    return tf.cast(tf.round(out), tf.uint8)
+
+
+AUGMENTS = {"flip_rot90", "rot", "lowsun", "relight"}
+
+
+def _augment_fn(modes: set, lowsun_p: float, lowsun_range=(3.0, 15.0)):   # low-sun landing window, widened
+    def fn(x, t, sun):
+        if "lowsun" in modes:                                       # photometric first, then geometry
+            e2 = tf.random.uniform([], *lowsun_range)
+            apply = (tf.random.uniform([]) < lowsun_p) & (sun > e2)
+            x = tf.cond(apply, lambda: low_sun(x, sun, e2), lambda: x)
+        if "rot" in modes:                                          # any angle = any roll / sun azimuth
+            x, t = _random_flip(x, t)
+            x, t = rotate(x, t, tf.random.uniform([], 0.0, 2 * math.pi))
+        if "flip_rot90" in modes:
+            x, t = _flip_rot90(x, t)
+        return x, t
+    return fn
+
+
+def load_relit(split: str, limit: int | None = None) -> dict:
+    """Precomputed relit copies (precompute_relit.py): x (copies, N, 256, 256) uint8 memmap and
+    ok (copies, N) bool = this copy is really relit (False = source sun too low; copy = original)."""
+    d = CACHE_DIR / "relit" / split
+    if not (d / "x.npy").exists():
+        raise FileNotFoundError(f"{d} missing - run `python precompute_relit.py` first")
+    x = np.load(d / "x.npy", mmap_mode="r")
+    meta = pd.read_csv(d / "meta.csv")
+    ok = np.zeros(x.shape[:2], bool)
+    for r in meta.itertuples():
+        ok[r.copy, 4 * r.frame:4 * r.frame + 4] = r.relit
+    n = slice(None, limit)
+    return {"x": x[:, n], "ok": ok[:, n], "meta": meta}
+
+
+def _relit_source(split_data: dict, relit: dict, relight_p: float):
+    """Dataset of (image, target, sun) where each crop is, with probability relight_p, replaced by
+    one of its randomly-relit copies (each copy has its own random photometry and sun elevation)."""
+    X, R, OK = split_data["x"], relit["x"], relit["ok"]
+    copies = R.shape[0]
+
+    def fetch(i, use, k):
+        return R[k, i][..., None] if (use and OK[k, i]) else X[i]
+
+    def pick(i, t, sun):
+        use = tf.random.uniform([]) < relight_p
+        k = tf.random.uniform([], 0, copies, dtype=tf.int32)
+        x = tf.numpy_function(fetch, [i, use, k], tf.uint8)
+        x.set_shape((256, 256, 1))
+        return x, t, sun
+
+    idx = np.arange(len(X))
+    return tf.data.Dataset.from_tensor_slices((idx, pack_target(split_data["y"], split_data["valid"]),
+                                               split_data["sun"])), pick
+
+
+def make_dataset(split_data: dict, batch_size: int, shuffle: bool, augment: str = "none", seed: int = 0,
+                 lowsun_p: float = 0.5, relit: dict | None = None, relight_p: float = 0.5):
+    """augment: "none" or a '+'-joined combination of flip_rot90 / rot / lowsun / relight,
+    e.g. "rot+relight" (relight needs `relit` from load_relit)."""
+    modes = set() if augment == "none" else set(augment.split("+"))
+    if not modes <= AUGMENTS:
+        raise ValueError(f"unknown augment {augment!r}; choose 'none' or a '+'-combination of {sorted(AUGMENTS)}")
+    pick = None
+    if "relight" in modes:
+        if relit is None:
+            raise ValueError("augment 'relight' needs relit=data.load_relit(split)")
+        ds, pick = _relit_source(split_data, relit, relight_p)
+    else:
+        ds = tf.data.Dataset.from_tensor_slices(
+            (split_data["x"], pack_target(split_data["y"], split_data["valid"]), split_data["sun"]))
     if shuffle:
         ds = ds.shuffle(len(split_data["x"]), seed=seed, reshuffle_each_iteration=True)
-    if augment == "flip_rot90":
-        ds = ds.map(_flip_rot90, num_parallel_calls=tf.data.AUTOTUNE)
-    elif augment != "none":
-        raise ValueError(f"unknown augment {augment!r}")
+    if pick is not None:
+        ds = ds.map(pick, num_parallel_calls=tf.data.AUTOTUNE)
+    if modes - {"relight"}:
+        ds = ds.map(_augment_fn(modes - {"relight"}, lowsun_p), num_parallel_calls=tf.data.AUTOTUNE)
+    else:
+        ds = ds.map(lambda x, t, sun: (x, t))
     return ds.batch(batch_size).prefetch(tf.data.AUTOTUNE)
