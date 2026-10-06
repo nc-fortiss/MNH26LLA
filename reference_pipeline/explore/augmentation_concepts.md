@@ -6,8 +6,8 @@
 | Name | `--augment` key / code | Status |
 |---|---|---|
 | **Rotation** | `rot`, `landing.data.rotate` | implemented, **default**; +0.008 AUC on the test-like val sets |
-| **Low-sun shading** | `lowsun`, `landing.data.low_sun` | implemented; no gain on the trustworthy val sets, undecided at 4–10° |
-| **Physics relighting** | `relight` (after `precompute_relit.py`), `landing/relight.py` | implemented with randomized photometry; no loss on the real test-like val sets, +0.018 on an independently simulated low-sun set; full write-up in [relighting.md](relighting.md) |
+| **Low-sun shading** | `lowsun`, `landing.data.low_sun` | implemented (sun 3–15°); no cost on the real test-like val sets, +0.024 on the independently relit val set (cross-evaluation, section 7) |
+| **Physics relighting** | `relight` (after `precompute_relit.py`), `landing/relight.py` | implemented with randomized photometry; no cost on the real test-like val sets, +0.019 on the independently simulated low-sun shading set (section 7); full write-up in [relighting.md](relighting.md) |
 | **Same-ground pairs** | `explore/relight_*.py` | sanity check for physics relighting |
 | **Frame-based rotation datasets** (Ahmed) | `../preprocess/rotation/`, train with `--augment none` | offline datasets: exact 90° rotations + arbitrary-angle crops cut from the full frame (no black corners), area-agreement label rules; see section 3 |
 | **Contrast relighting datasets** (Ahmed) | `../preprocess/relight/` | offline version of the low-sun shading idea (median-referenced contrast stretch, k ≤ 4); see section 3 |
@@ -203,28 +203,42 @@ organizers' measured test AUC of their 9 reference models:
 
 **Augmentation runs** (one seed each; differences below ~0.005 may be noise):
 
-| Run | plain val | val rotated | val low-sun rotated | val + low-sun shading 4–10°, rotated |
-|---|---|---|---|---|
-| baseline (90° rotations + mirror) | **0.934** | 0.900 | 0.896 | 0.883 |
-| rotation | 0.927 | 0.908 | **0.904** | 0.886 |
-| rotation (second seed) | 0.926 | 0.908 | 0.903 | 0.883 |
-| rotation + low-sun shading (4–10°) | 0.926 | 0.907 | 0.902 | *0.908 (own method, biased)* |
-| rotation + physics relighting (randomized, 3–15°) | 0.927 | **0.909** | 0.903 | **0.904** |
+The last two columns are **simulated** low-sun sets, each built with one of our augmentations
+(`val_synth_rot`: low-sun shading 4–10°; `val_relit_rot`: physics relighting, randomized, 3–15°).
+A model trained with a method is flattered by that method's set (*italic*), so each method is
+judged on the **other** method's set (cross-evaluation).
 
-- Seed noise is ≈ 0.001 (two seeds of rotation), so augmentation differences on the real
-  test-like sets are within noise.
-- **Cross-evaluation:** the last column was built with low-sun shading, a method the relighting
-  model never saw. Relighting still gains +0.018 over rotation alone, so it adds robustness to an
-  *independently* simulated low sun without costing anything on real data. The mirror test (the
-  low-sun shading model on a relit val set) is next.
+| Run (14k model) | plain val | val rotated | val low-sun rotated | low-sun shading set | relit set |
+|---|---|---|---|---|---|
+| baseline (90° rotations + mirror) | **0.934** | 0.900 | 0.896 | 0.883 | – |
+| rotation | 0.927 | 0.908 | 0.904 | 0.886 | 0.876 |
+| rotation (second seed) | 0.926 | 0.908 | 0.903 | 0.883 | 0.878 |
+| rotation + low-sun shading 4–10° | 0.926 | 0.907 | 0.902 | *0.908* | 0.894 |
+| rotation + low-sun shading 3–15° | 0.926 | 0.908 | **0.904** | *0.909* | **0.901** |
+| rotation + physics relighting 3–15° | 0.927 | **0.909** | 0.903 | **0.904** | *0.904* |
+
+- Seed noise is ≈ 0.001 (two seeds of rotation), so differences on the real test-like sets are
+  within noise: **neither low-sun augmentation costs anything on real data.**
+- **Both transfer to the other method's simulation:** relighting +0.019 on the low-sun shading set,
+  low-sun shading (3–15°) +0.024 on the relit set, both relative to rotation alone. Training on a
+  simulated low sun buys robustness that doesn't depend on which simulator produced the test
+  images.
+- **The wider, operationally chosen range wins:** low-sun shading 3–15° beats 4–10° on the relit
+  set (0.901 vs 0.894).
+- Bigger models without low-sun augmentation are the most fragile (see the model-size table:
+  relit set 0.883 / 0.880). Next: the biggest model with low-sun augmentation.
 
 **Model size** (all with rotation; NP cost doesn't count in the ranking):
 
-| Run | params | NPs (min) | val rotated | val low-sun rotated |
-|---|---|---|---|---|
-| reference size | 14k | 9 | 0.908 | 0.904 |
-| + 2 context blocks at 16×16 | 50k | 11 | 0.918 | 0.912 |
-| ×2 width + 2 context blocks | 188k | 18 | **0.921** | **0.916** |
+| Run | params | NPs (min) | val rotated | val low-sun rotated | low-sun shading set | relit set |
+|---|---|---|---|---|---|---|
+| reference size | 14k | 9 | 0.908 | 0.904 | 0.886 | 0.876 |
+| + 2 context blocks at 16×16 | 50k | 11 | 0.918 | 0.912 | **0.897** | **0.883** |
+| ×2 width + 2 context blocks | 188k | 18 | **0.921** | **0.916** | 0.888 | 0.880 |
+
+More capacity helps on the real sets, but the bigger models lose more under simulated low sun
+(the 188k model drops 0.041 from val rotated to the relit set). They are below the small
+relighting model there (0.904).
 
 **Physics relighting, synthetic terrain** (`explore/relight_synthetic_test.py`; true terrain known,
 similarity to the true low-sun rendering):

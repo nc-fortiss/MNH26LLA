@@ -1,8 +1,8 @@
 """Run a converted model (.fbz) on a physical Akida AKD1000 and check it against the simulator.
 
-    python run_on_akida.py                                   # runs/baseline/model.fbz on all val crops
-    python run_on_akida.py --fbz runs/x/model.fbz --n 256    # other model, first 256 crops
-    python run_on_akida.py --require-hw                      # fail instead of falling back to the simulator
+    python run_on_akida.py --require-hw                      # all current candidates, on the board
+    python run_on_akida.py --fbz runs/rot runs/rot_big       # chosen run folders (or .fbz files)
+    python run_on_akida.py --fbz runs/rot --n 64             # quick: first 64 val crops
 
 What it does:
   1. loads val crops and normalises them exactly like training (per-crop p99 -> uint8)
@@ -72,25 +72,11 @@ def predict(model: akida.Model, x: np.ndarray, batch: int) -> tuple[np.ndarray, 
     return out, time.perf_counter() - t0
 
 
-def main():
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--fbz", default="runs/baseline/model.fbz")
-    p.add_argument("--split", default="val")
-    p.add_argument("--n", type=int, default=None, help="number of crops (default: all)")
-    p.add_argument("--batch", type=int, default=16)
-    p.add_argument("--require-hw", action="store_true", help="error out if no Akida board is found")
-    p.add_argument("--no-sim-check", action="store_true", help="skip the simulator comparison")
-    a = p.parse_args()
+CANDIDATES = ["runs/rot", "runs/rot_relight", "runs/rot_lowsun315", "runs/rot_ctx2", "runs/rot_big"]
 
-    fbz = Path(a.fbz)
-    data = load_split(a.split, a.n)
-    print(f"akida {akida.__version__} | model {fbz}")
 
-    devices = akida.devices()
-    print("devices:", [str(d) for d in devices] or "none")
-    if not devices and a.require_hw:
-        raise SystemExit("No Akida board found (akida.devices() is empty). Is the driver installed?")
-
+def run_one(fbz: Path, data: dict, devices: list, a) -> dict:
+    """Evaluate one .fbz on the board (or the simulator) and compare against the simulator."""
     result = {"fbz": str(fbz), "split": a.split, "n_crops": len(data["x"]), "akida_version": akida.__version__}
     model = akida.Model(str(fbz))
     if devices:
@@ -108,11 +94,12 @@ def main():
         backend = "simulator"
 
     logits, secs = predict(model, data["x"], a.batch)
+    result["backend"] = backend
     result[backend] = scores(logits, data["y"], data["valid"])
     result[backend]["wall_clock_fps"] = round(len(data["x"]) / secs, 2)
     if devices:
         result["statistics"] = str(model.statistics)               # fps + power as measured by the board
-        print("chip statistics:\n", model.statistics)
+        print("chip statistics:", model.statistics, sep="\n")
     print(f"{backend}: {result[backend]}")
 
     if devices and not a.no_sim_check:
@@ -126,6 +113,42 @@ def main():
     out = fbz.parent / f"akida_run_{time.strftime('%Y%m%d_%H%M%S')}.json"
     out.write_text(json.dumps(result, indent=2))
     print("saved", out)
+    del model                                                       # free the device for the next model
+    return result
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--fbz", nargs="+", default=CANDIDATES,
+                   help="run folders or .fbz files, evaluated one after another (default: current candidates)")
+    p.add_argument("--split", default="val")
+    p.add_argument("--n", type=int, default=None, help="number of crops (default: all)")
+    p.add_argument("--batch", type=int, default=16)
+    p.add_argument("--require-hw", action="store_true", help="error out if no Akida board is found")
+    p.add_argument("--no-sim-check", action="store_true", help="skip the simulator comparison")
+    a = p.parse_args()
+
+    fbzs = [Path(f) if f.endswith(".fbz") else Path(f) / "model.fbz" for f in a.fbz]
+    missing = [str(f) for f in fbzs if not f.exists()]
+    if missing:
+        raise SystemExit(f"not found: {missing}")
+    data = load_split(a.split, a.n)
+    devices = akida.devices()
+    print(f"akida {akida.__version__} | devices:", [str(d) for d in devices] or "none")
+    if not devices and a.require_hw:
+        raise SystemExit("No Akida board found (akida.devices() is empty). Is the driver installed?")
+
+    rows = {}
+    for fbz in fbzs:
+        print(f"\n=== {fbz}")
+        rows[fbz.parent.name] = run_one(fbz, data, devices, a)
+
+    print(f"\n{'model':16s} {'backend':10s} {'AUC':>7s} {'rec@1%FPR':>10s} {'hw == sim':>10s}  statistics")
+    for name, r in rows.items():
+        b = r[r["backend"]]
+        same = r.get("hw_vs_sim", {}).get("identical", "-")
+        stats = " ".join(r.get("statistics", "").split())[:70]
+        print(f"{name:16s} {r['backend']:10s} {b['auc']:7.4f} {b['rec_at_1fpr']:10.4f} {str(same):>10s}  {stats}")
 
 
 if __name__ == "__main__":

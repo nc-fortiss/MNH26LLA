@@ -104,6 +104,23 @@ Augmentation write-ups: [explore/augmentation_concepts.md](explore/augmentation_
 [`../preprocess/`](../preprocess/README.md) train with `--augment none`; `landing/data.py` maps their
 rows back to the original crops' sun elevation (row r → crop r % 5972).
 
+## On the Akida board
+
+Every `runs/<name>/model.fbz` listed in the results table is committed and ready for the AKD1000
+(Akida v1, 256×256×1 uint8 in, 16×16×1 scores out, one hardware sequence; `check_deploy.py`).
+On the machine with the board (needs `akida==2.19.3` + BrainChip's driver; no TensorFlow needed):
+
+```bash
+export LANDING_DATA=/path/to/release_v4          # raw val data; preprocessing is done by the script
+python check_deploy.py runs/rot_big              # optional: offline checklist (needs the TF env)
+python run_on_akida.py --fbz runs/rot --n 64 --require-hw    # 1. smoke test: smallest model, 64 crops
+python run_on_akida.py --require-hw                          # 2. all candidates, full val, chip vs simulator
+```
+
+`run_on_akida.py` normalises the crops exactly like training (per-crop p99 → uint8), maps each model
+with `hw_only=True`, runs it on the chip, compares every output with the bit-accurate simulator,
+and prints the board's fps/power statistics. Results: `runs/<name>/akida_run_<time>.json`.
+
 ## Things to know
 
 - **Val is not test.** Test images have a lower sun (4–10°) and random camera roll; val has

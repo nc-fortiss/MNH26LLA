@@ -10,6 +10,10 @@ scored on identical crops.
   val_low_rot    the val crops with the lowest sun (<= LOW_SUN_DEG), rotated
   val_synth_rot  low_sun() to a random 4-10 deg, then rotated. Built with our OWN low-sun model,
                  so it flatters models trained with that augmentation -- read it with care.
+  val_relit_rot  the precomputed physics-relit val copy (precompute_relit.py: randomized
+                 photometry, sun 3-15 deg), rotated by the same angles as val_rot. Flatters
+                 models trained with relighting. Used for CROSS-evaluation: judge each low-sun
+                 augmentation on the set built by the OTHER method.
 """
 import math
 from pathlib import Path
@@ -23,7 +27,7 @@ from .data import low_sun, pack_target, rotate
 from .metrics import scores
 
 LOW_SUN_DEG = 13.0
-SETS = ("val", "val_rot", "val_low_rot", "val_synth_rot")
+SETS = ("val", "val_rot", "val_low_rot", "val_synth_rot", "val_relit_rot")
 
 
 def build(val: dict, seed: int = 0) -> dict:
@@ -47,13 +51,32 @@ def build(val: dict, seed: int = 0) -> dict:
         np.savez_compressed(cache, xr=xr, tr=tr, xs=xs, ts=ts, sun=val["sun"])
     z = np.load(cache)
     low = z["sun"] <= LOW_SUN_DEG
+    relit = _relit_rot(val, seed)
     unpack = lambda x, t: {"x": x, "y": t[..., 0].astype(np.uint8), "valid": t[..., 1].astype(np.uint8)}
     return {
         "val": {k: val[k] for k in ("x", "y", "valid")},
         "val_rot": unpack(z["xr"], z["tr"]),
         "val_low_rot": unpack(z["xr"][low], z["tr"][low]),
         "val_synth_rot": unpack(z["xs"], z["ts"]),
+        **({"val_relit_rot": relit} if relit is not None else {}),
     }
+
+
+def _relit_rot(val: dict, seed: int):
+    """Relit val copy 0, rotated by the same per-crop angles as val_rot (None if not precomputed)."""
+    src = CACHE_DIR / "relit" / "val" / "x.npy"
+    if not src.exists() or len(np.load(src, mmap_mode="r")[0]) != len(val["x"]):
+        return None
+    cache = CACHE_DIR / f"val_stress_relit_s{seed}.npz"
+    if not cache.exists():
+        angle = np.random.default_rng(seed).uniform(0, 2 * math.pi, len(val["x"])).astype(np.float32)  # = val_rot
+        x = np.asarray(np.load(src, mmap_mode="r")[0])[..., None]
+        t = pack_target(val["y"], val["valid"])
+        ds = tf.data.Dataset.from_tensor_slices((x, t, angle)).map(rotate).batch(128)
+        parts = [tuple(np.asarray(v) for v in b) for b in ds]
+        np.savez_compressed(cache, x=np.concatenate([p[0] for p in parts]), t=np.concatenate([p[1] for p in parts]))
+    z = np.load(cache)
+    return {"x": z["x"], "y": z["t"][..., 0].astype(np.uint8), "valid": z["t"][..., 1].astype(np.uint8)}
 
 
 def evaluate_fbz(fbz: Path, sets: dict) -> dict:
@@ -69,4 +92,4 @@ def print_table(rows: dict) -> None:
     """rows: {model_name: evaluate_fbz(...) result}."""
     print(f"\n{'model':28s}" + "".join(f"{n:>15s}" for n in SETS) + "   (AUC, Akida simulator)")
     for name, r in rows.items():
-        print(f"{name:28s}" + "".join(f"{r[n]['auc']:15.4f}" for n in SETS))
+        print(f"{name:28s}" + "".join(f"{r[n]['auc']:15.4f}" if n in r else f"{'-':>15s}" for n in SETS))
