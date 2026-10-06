@@ -235,10 +235,15 @@ judged on the **other** method's set (cross-evaluation).
 | reference size | 14k | 9 | 0.908 | 0.904 | 0.886 | 0.876 |
 | + 2 context blocks at 16×16 | 50k | 11 | 0.918 | 0.912 | **0.897** | **0.883** |
 | ×2 width + 2 context blocks | 188k | 18 | **0.921** | **0.916** | 0.888 | 0.880 |
+| ×2 width + 2 context blocks, + low-sun shading 3–15° | 188k | 18 | **0.921** | **0.916** | *0.921* | **0.910** |
+| ×2 width + 2 context blocks, + physics relighting 3–15° | 188k | 18 | **0.921** | 0.916 | **0.916** | *0.917* |
 
-More capacity helps on the real sets, but the bigger models lose more under simulated low sun
-(the 188k model drops 0.041 from val rotated to the relit set). They are below the small
-relighting model there (0.904).
+More capacity helps on the real sets, but without low-sun augmentation the bigger models lose more
+under simulated low sun (the 188k model drops 0.041 from val rotated to the relit set). **Adding a
+low-sun augmentation removes most of that loss at no cost on real data**: +0.030 (low-sun shading,
+judged on the relit set) and +0.028 (relighting, judged on the low-sun shading set), larger than
+for the small model (+0.02). **Submission candidate: 188k + physics relighting** (`runs/big_relight`;
+best plain val 0.940, best cross-evaluation), with 188k + low-sun shading as a near-equal backup.
 
 **Physics relighting, synthetic terrain** (`explore/relight_synthetic_test.py`; true terrain known,
 similarity to the true low-sun rendering):

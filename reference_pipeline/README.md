@@ -98,6 +98,11 @@ while plain val doesn't (+0.02, ranks augmentations backwards).
 | rot_lowsun | rot+lowsun (4–10°) | 14k | 9 | 0.926 | 0.907 | 0.902 |
 | rot_ctx2 | rot, +2 blocks at 16×16 | 50k | 11 | 0.935 | 0.918 | 0.912 |
 | rot_big | rot, ×2 width + 2 blocks | 188k | 18 | 0.938 | 0.921 | 0.916 |
+| big_lowsun | rot+lowsun (3–15°), ×2 width + 2 blocks | 188k | 18 | 0.939 | 0.921 | 0.916 |
+| **big_relight** | **rot+relight (3–15°), ×2 width + 2 blocks** | 188k | 18 | **0.940** | **0.921** | 0.916 |
+
+**Current submission candidate: `runs/big_relight`.** Equal on the real test-like sets, and the most robust
+under simulated low sun (cross-evaluation in explore/augmentation_concepts.md, section 7).
 
 Augmentation write-ups: [explore/augmentation_concepts.md](explore/augmentation_concepts.md),
 [explore/relighting.md](explore/relighting.md). The offline rotation datasets in

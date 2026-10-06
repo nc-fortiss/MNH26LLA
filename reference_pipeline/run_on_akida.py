@@ -72,7 +72,7 @@ def predict(model: akida.Model, x: np.ndarray, batch: int) -> tuple[np.ndarray, 
     return out, time.perf_counter() - t0
 
 
-CANDIDATES = ["runs/rot", "runs/rot_relight", "runs/rot_lowsun315", "runs/rot_ctx2", "runs/rot_big"]
+CANDIDATES = ["runs/big_relight", "runs/big_lowsun", "runs/rot_big", "runs/rot_relight", "runs/rot"]
 
 
 def run_one(fbz: Path, data: dict, devices: list, a) -> dict:
