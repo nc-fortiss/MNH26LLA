@@ -1,0 +1,6 @@
+# data never goes into git: place the release at mnh26lla/... or set LANDING_DATA
+mnh26lla/
+*.npy
+# experiment outputs: only runs/baseline is committed as a reference
+runs/*
+!runs/baseline/

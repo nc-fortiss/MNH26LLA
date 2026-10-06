@@ -1,0 +1,17 @@
+# Akida / MetaTF toolchain (pins match the hackathon tutorial and the GPU-server container)
+tensorflow[and-cuda]~=2.19.0     # TF 2.19 + pip-installed CUDA 12 libs (GPU on Linux/WSL2 only)
+tf_keras~=2.19.0                 # Keras 2 -- MetaTF does not support Keras 3
+akida==2.19.3                    # runtime + bit-accurate simulator + virtual devices
+cnn2snn==2.19.3                  # converts quantized Keras -> Akida
+quantizeml~=1.2.5                # 4-bit quantization + QAT
+akida-models~=1.14.2            # model zoo + layer blocks (reference, not required)
+
+# general
+numpy
+pandas
+scipy
+scikit-learn                     # AUC and ROC metrics
+matplotlib
+tqdm
+ipykernel                        # lets VS Code / Jupyter notebooks use this environment
+nbconvert                        # run notebooks from the command line (jupyter nbconvert --execute)
