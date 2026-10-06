@@ -7,8 +7,10 @@
 |---|---|---|
 | **Rotation** | `rot`, `landing.data.rotate` | implemented, **default**; +0.008 AUC on the test-like val sets |
 | **Low-sun shading** | `lowsun`, `landing.data.low_sun` | implemented; no gain on the trustworthy val sets, undecided at 4–10° |
-| **Physics relighting** | `landing/relight.py` | prototype; far better on synthetic terrain, on par with low-sun shading on real 24°→11° pairs except big-shadow scenes; full write-up in [relighting.md](relighting.md) |
-| **Same-ground pairs** | `explore/relight_*.py` | used to check and calibrate physics relighting |
+| **Physics relighting** | `relight` (after `precompute_relit.py`), `landing/relight.py` | implemented with randomized photometry; no loss on the real test-like val sets, +0.018 on an independently simulated low-sun set; full write-up in [relighting.md](relighting.md) |
+| **Same-ground pairs** | `explore/relight_*.py` | sanity check for physics relighting |
+| **Frame-based rotation datasets** (Ahmed) | `../preprocess/rotation/`, train with `--augment none` | offline datasets: exact 90° rotations + arbitrary-angle crops cut from the full frame (no black corners), area-agreement label rules; see section 3 |
+| **Contrast relighting datasets** (Ahmed) | `../preprocess/relight/` | offline version of the low-sun shading idea (median-referenced contrast stretch, k ≤ 4); see section 3 |
 
 Results so far are in section 7.
 
@@ -61,12 +63,12 @@ Consequences for the model:
   code is shared with the harder validation set.
 
 ### Low-sun shading (`lowsun`): low effort, approximate
-- Random contrast gain, gamma and "shadow crush" (push the darkest pixels to black) applied to the
-  float image *before* the p99 normalization.
-- Calibrate the strength from section 1: make a 25° crop's statistics look like the trend points
-  toward 4–10°.
-- **Limitation:** it changes brightness but not geometry, so shadows don't get longer. It's useful
-  as a cheap baseline to compare physics relighting against.
+- First-order physics: relative to flat ground, brightness ≈ 1 + n·s·cot e, so lowering the sun
+  from e₁ to e₂ multiplies every brightness deviation by **g = tan e₁ / tan e₂** (independent of n).
+  The flat-ground level is a 31 px local mean; values below zero become black (self-shadow).
+- Applied online to half of the crops, with e₂ drawn from 3–15° (first runs: 4–10°).
+- **Limitation:** it changes brightness but not geometry, so shadows don't get longer. It's the
+  cheap baseline to compare physics relighting against.
 
 ### Physics relighting by photoclinometry (`landing/relight.py`): medium effort, highest realism
 Photoclinometry ("shape from shading") is the classic planetary-science method for estimating
@@ -114,6 +116,47 @@ are still valuable:
 3. *(Low priority)* A consistency loss between pair predictions. Both frames already have the
    same labels, so this adds little.
 
+### Ahmed's offline datasets (`../preprocess/`, commit `5a0da0a`)
+Developed in parallel by Ahmed in the team repo; full documentation in
+[`preprocess/README.md`](../../preprocess/README.md),
+[`preprocess/rotation/README.md`](../../preprocess/rotation/README.md) and
+[`preprocess/relight/README.md`](../../preprocess/relight/README.md). The paths are relative to
+`reference_pipeline/explore/` in the repo. The datasets are built once, written next to the
+pipeline's cache, and trained on with `train.py --augment none` (`landing/data.py` maps their
+rows back to each original crop's sun elevation, row r → crop r % 5972).
+
+**Rotation** (`preprocess/rotation/`):
+- **Type A:** exact 90° rotations + mirror of each crop (lossless; 4 directions).
+- **Type B:** any angle. The 4 crops are stitched back into the 512×512 frame, the frame is
+  rotated, and a 256×256 crop is cut **from inside the frame**, so every pixel is real and there
+  are **no black corners**.
+- **Labels at odd angles:** a rotated cell is kept only if enough of its area lies on original
+  cells with the same label: **strict** (100 %, drops 45.5 % of Type B cells) or **soft75**
+  (≥ 75 %, drops 18 %, majority label). Disputed cells get `valid = 0`, never a guess.
+- **Datasets:** `base` (4 × 5,972 crops), `base_strict` and `base_soft75` (base + 2 arbitrary-angle
+  versions = 35,832 crops; same images, only the label rule differs).
+
+**Contrast relighting** (`preprocess/relight/`): the same first-order idea as our low-sun
+shading. It stretches each pixel's distance from the crop's *median* by k = cot e₂ / cot e₁
+(target 4–10°, k capped at 4), clips at 0 and renormalizes. Its README reports a good match of
+shadow amount and contrast to real 10–11° crops, mid-tones too dark, and **no cast shadows** as the
+main limitation.
+
+**How the two rotation implementations compare:**
+
+| | ours (`landing/data.py`, online) | Ahmed's (`preprocess/rotation/`, offline) |
+|---|---|---|
+| angles | new random angle every epoch | fixed: 4 exact + 2 arbitrary versions per crop |
+| corners | crop rotated on its own → black corners, those cells masked (~19 %) | **cut from the full frame → no black corners**, like real test images |
+| labels at odd angles | nearest original cell | **area-agreement rule** (strict / soft75) |
+| cost | none extra | 4–6× data on disk and in memory (up to ~7.5 GB when loading) |
+
+**Combining the strengths** (proposed): relight whole frames with physics relighting (cast
+shadows, randomized photometry), then cut rotated crops from them with Ahmed's Type B method and
+area-agreement labels. Both work on 512×512 frames already. The result has low-sun shadows, any
+shadow direction, no black corners and principled labels. Still to compare: Ahmed's `base_soft75`
+vs our online rotation on the rotated val sets.
+
 ### Not doing, and why
 - **Re-rendering from the elevation model** (the organizers' pipeline, CORTO/Blender over
   SLDEM2015): too heavy for a hackathon. And elevation data of the *test* region would be
@@ -160,24 +203,43 @@ organizers' measured test AUC of their 9 reference models:
 
 **Augmentation runs** (one seed each; differences below ~0.005 may be noise):
 
-| Run | plain val | val rotated | val low-sun rotated |
-|---|---|---|---|
-| baseline (90° rotations + mirror) | **0.934** | 0.900 | 0.896 |
-| rotation | 0.927 | **0.908** | **0.904** |
-| rotation + low-sun shading | 0.926 | 0.907 | 0.902 |
+| Run | plain val | val rotated | val low-sun rotated | val + low-sun shading 4–10°, rotated |
+|---|---|---|---|---|
+| baseline (90° rotations + mirror) | **0.934** | 0.900 | 0.896 | 0.883 |
+| rotation | 0.927 | 0.908 | **0.904** | 0.886 |
+| rotation (second seed) | 0.926 | 0.908 | 0.903 | 0.883 |
+| rotation + low-sun shading (4–10°) | 0.926 | 0.907 | 0.902 | *0.908 (own method, biased)* |
+| rotation + physics relighting (randomized, 3–15°) | 0.927 | **0.909** | 0.903 | **0.904** |
+
+- Seed noise is ≈ 0.001 (two seeds of rotation), so augmentation differences on the real
+  test-like sets are within noise.
+- **Cross-evaluation:** the last column was built with low-sun shading, a method the relighting
+  model never saw. Relighting still gains +0.018 over rotation alone, so it adds robustness to an
+  *independently* simulated low sun without costing anything on real data. The mirror test (the
+  low-sun shading model on a relit val set) is next.
+
+**Model size** (all with rotation; NP cost doesn't count in the ranking):
+
+| Run | params | NPs (min) | val rotated | val low-sun rotated |
+|---|---|---|---|---|
+| reference size | 14k | 9 | 0.908 | 0.904 |
+| + 2 context blocks at 16×16 | 50k | 11 | 0.918 | 0.912 |
+| ×2 width + 2 context blocks | 188k | 18 | **0.921** | **0.916** |
 
 **Physics relighting, synthetic terrain** (`explore/relight_synthetic_test.py`; true terrain known,
 similarity to the true low-sun rendering):
 
-| Target sun | raw | low-sun shading | physics relighting |
+| Target sun | raw | low-sun shading | physics relighting (final) |
 |---|---|---|---|
-| 10° | r 0.90 / shadow IoU 0.36 | 0.91 / 0.46 | **0.94 / 0.60** |
-| 7° | 0.82 / 0.22 | 0.84 / 0.36 | **0.89 / 0.48** |
-| 4° | 0.69 / 0.12 | 0.71 / 0.33 | **0.76 / 0.38** |
+| 10° | r 0.90 / shadow IoU 0.36 | 0.91 / 0.46 | **0.96 / 0.83** |
+| 7° | 0.82 / 0.22 | 0.84 / 0.36 | **0.93 / 0.78** |
+| 4° | 0.69 / 0.12 | 0.71 / 0.33 | **0.89 / 0.74** |
 
 **Physics relighting, real frames** (`explore/relight_calibrate_shadows.py`, 20 same-ground,
 same-sun-side train pairs, 23.8° → 11.9°): the real low-sun partners have **9.1 %** shadow. The
 first settings (31 px flat-field window, 3 km high-pass) gave only 5.1 %, because a window smaller
 than the craters cancels their relief. With **127 px / 8 km** (now the defaults) relit frames have
-**9.7 %**. Shadow share alone can't separate n from the relief gain; the aligned pair comparison
-(build step 3) is still needed.
+**9.6 %**. On aligned, held-out real pairs (24° → 11°) physics relighting is on par with low-sun
+shading for a typical pair and far better where cast shadows dominate (details and the per-pair
+table in [relighting.md](relighting.md), section 8). These comparisons with the renderer's frames
+are sanity checks only, not tuning targets.
