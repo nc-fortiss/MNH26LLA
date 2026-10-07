@@ -216,3 +216,12 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+mnh26lla_dataset/ 
+Dockerfile
+.dockerignore
+requirements.txt
+
+# local outputs
+runs_lab/
+.DS_Store
