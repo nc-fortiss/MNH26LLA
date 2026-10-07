@@ -118,7 +118,7 @@ Raw logs in `runs/hardware/`; session list and how to run: [7_hardware_jetson.md
 | `big_relight` | 65 + HRC | 0.9400 | identical | 96 fps |
 | `big_lowsun` | 65 + HRC | 0.9388 | identical | 93 fps |
 | **`big_relight_gen`** (candidate) | 65 + HRC | **0.9398** | identical | 103 fps |
-| `big_lowsun_gen` (backup) | 65 + HRC (same architecture) | *not run yet* | | |
+| `big_lowsun_gen` (backup) | 65 + HRC | 0.9391 | identical | 96 fps |
 
 **Power** (the board reports it only for some runs; never for the small models so far):
 
@@ -128,12 +128,13 @@ Raw logs in `runs/hardware/`; session list and how to run: [7_hardware_jetson.md
 | `rot_big`, 64 crops | 1.29 W | 12.4 mJ |
 | `big_relight`, 64 crops | 1.30 W | 12.4 mJ |
 | `big_relight_gen`, 64 crops | 1.30 W | 12.5 mJ |
+| `big_lowsun_gen`, 64 crops | 1.27 W | 13.4 mJ |
 
 Per BrainChip's documentation the reported power **includes the board's idle ("floor") power**, so
 the chip's own share is lower. Quote it as "board power during inference", about 1.3 W for the
 188k model.
 
-- The chip's outputs equal the simulator's **exactly** for all 8 models run (both sessions), so all
+- The chip's outputs equal the simulator's **exactly** for all 9 models run (both sessions), so all
   simulator AUCs above are valid hardware results.
 - Throughput is end-to-end as seen by the Jetson (including the data transfer to the board) and
   varies by ~10 % between sessions. Bigger model, lower throughput: 14k → 50k → 188k parameters

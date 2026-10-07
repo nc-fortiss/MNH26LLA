@@ -208,5 +208,6 @@ rm -rf ~/akida-venv ~/.local/share/uv ~/.local/bin/uv ~/.local/bin/uvx ~/obhHack
 | 2026-10-07 | `rot_big` with 64 crops, then the full val set: runs fine | `2026-10-07_rot_big_n64.txt`, `2026-10-07_rot_big_full.txt` |
 | 2026-10-07 | `big_relight` with 64 crops, then `big_relight` + `big_lowsun` on the full val set (run by Claude over SSH; the Jetson's clone already had both models): both identical to the simulator | `2026-10-07_big_relight_n64.txt`, `2026-10-07_big_models_full.txt` |
 | 2026-10-07 | `big_relight_gen` (current candidate, copied to `~/hw_models/` outside the clone by Claude over SSH): 64 crops, then the full val set; identical to the simulator | `2026-10-07_big_relight_gen_n64.txt`, `2026-10-07_big_relight_gen_full.txt` |
+| 2026-10-07 | `big_lowsun_gen` (backup), same way: identical to the simulator | `2026-10-07_big_lowsun_gen_n64.txt`, `2026-10-07_big_lowsun_gen_full.txt` |
 
 Results of all sessions: [6_results.md](6_results.md), section 6.
