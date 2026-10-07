@@ -38,7 +38,7 @@ MNH26LLA/
 | look up a hardware rule | [docs/3_akida_v1_reference.md](reference_pipeline/docs/3_akida_v1_reference.md) |
 | understand the augmentations | [docs/4_augmentation.md](reference_pipeline/docs/4_augmentation.md), [docs/5_relighting.md](reference_pipeline/docs/5_relighting.md) |
 | see results / pick a model | [docs/6_results.md](reference_pipeline/docs/6_results.md) |
-| run on the Akida board (Jetson) | [docs/7_hardware_jetson.md](reference_pipeline/docs/7_hardware_jetson.md) |
+| run on the Akida board (Jetson, over SSH) | [docs/7_hardware_jetson.md](reference_pipeline/docs/7_hardware_jetson.md) |
 | train or evaluate a model | [reference_pipeline/README.md](reference_pipeline/README.md) |
 | use Ahmed's rotation datasets | [preprocess/README.md](preprocess/README.md) |
 

@@ -79,10 +79,13 @@ table it prints shows where accuracy is lost: float → ptq → qat → akida (=
 
 ## On the Akida board
 
-See [docs/7_hardware_jetson.md](docs/7_hardware_jetson.md). In short, on the machine with the board:
+Everything about the board (SSH from your laptop, git sync, long runs, logs back, chip-hang fix,
+one-time setup): [docs/7_hardware_jetson.md](docs/7_hardware_jetson.md). In short, on the Jetson:
 
 ```bash
-export LANDING_DATA=/path/to/release_v4
+source ~/akida-venv/bin/activate
+cd ~/obhHackathon/MNH26LLA && git pull && cd reference_pipeline
+export LANDING_DATA=~/release_v4
 python run_on_akida.py --fbz runs/rot --n 64 --require-hw    # smoke test
 python run_on_akida.py --require-hw                          # all current candidates
 ```

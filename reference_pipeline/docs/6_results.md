@@ -2,7 +2,7 @@
 
 > **Answers:** how good is each model, which one do we submit, and does it run on the chip?
 > **Read if:** you need a number. This is the **only** place model results are kept; the other documents link here.
-> **Status:** 2026-10-07. All AUCs come from the Akida simulator, which matches the chip bit for bit (section 4).
+> **Status:** 2026-10-07. All AUCs come from the Akida simulator, which matches the chip bit for bit (section 5).
 
 ## 1. Current submission candidate
 
@@ -80,21 +80,29 @@ Each run's full record (config, per-epoch history, float → quantized → Akida
 
 ## 5. On the real chip (AKD1000 on a Jetson AGX Orin)
 
-Run 2026-10-06 with `run_on_akida.py` (raw log: `runs/hardware/2026-10-06_jetson_rot_models.txt`;
-setup: [7_hardware_jetson.md](7_hardware_jetson.md)).
+Two sessions with `run_on_akida.py` on the full val set (1,544 crops): 2026-10-06 and 2026-10-07.
+Raw logs in `runs/hardware/`, session list and how to run: [7_hardware_jetson.md](7_hardware_jetson.md).
 
-| run | NPs used on the chip | AUC on chip | chip = simulator | throughput |
+| run | NPs used on the chip | AUC on chip | chip = simulator | throughput (both sessions) |
 |---|---|---|---|---|
-| `rot` | 69 + HRC | 0.9266 | identical (max diff 0.0) | 186 fps |
-| `rot_relight` | 69 + HRC | 0.9272 | identical | 182 fps |
-| `rot_lowsun315` | 69 + HRC | 0.9263 | identical | 186 fps |
-| `rot_ctx2` | 78 + HRC | 0.9354 | identical | 167 fps |
-| `rot_big`, `big_*` | 65 + HRC (mapped) | *pending* | | |
+| `rot` | 69 + HRC | 0.9266 | identical (max diff 0.0) | 167–186 fps |
+| `rot_relight` | 69 + HRC | 0.9272 | identical | 163–182 fps |
+| `rot_lowsun315` | 69 + HRC | 0.9263 | identical | 170–186 fps |
+| `rot_ctx2` | 78 + HRC | 0.9354 | identical | 154–167 fps |
+| `rot_big` | 65 + HRC | 0.9380 | identical | 111 fps |
+| `big_relight`, `big_lowsun` | 65 + HRC (same architecture as `rot_big`) | *next session* | | |
 
-- The chip's outputs equal the simulator's **exactly** for every model run, so all simulator AUCs
-  above are valid hardware results.
-- Throughput is end-to-end as seen by the Jetson (including the data transfer to the board).
-- No power figure yet: the board reported only frame rate and clock counts.
+**Power** (only measured for `rot_big`; the shorter runs of the small models report none):
+1.31 W average during inference, **11.8 mJ per frame** (full val run; the 64-crop run gave 1.29 W,
+12.4 mJ/frame). Per BrainChip's documentation the reported power **includes the board's idle
+("floor") power**, so the chip's own share is lower. Quote it as "board power during inference".
+
+- The chip's outputs equal the simulator's **exactly** for every model run, in both sessions, so all
+  simulator AUCs above are valid hardware results. Repeating the 2026-10-06 models on 2026-10-07
+  gave identical AUCs.
+- Throughput is end-to-end as seen by the Jetson (including the data transfer to the board) and
+  varies by ~10 % between sessions.
+- Bigger model, lower throughput: 14k → 50k → 188k parameters gives roughly 175 → 160 → 111 fps.
 
 ## Where the method-level evidence lives
 - Augmentation concepts and Ahmed's datasets: [4_augmentation.md](4_augmentation.md)
