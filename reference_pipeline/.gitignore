@@ -9,3 +9,9 @@ runs/*/*
 !runs/*/model.fbz
 !runs/baseline/*
 runs/**/*.log
+!runs/hardware/*
+# local bookkeeping
+runs/*.done
+runs/*_quick/
+runs/notebook/
+runs/*/akida_run_*.json

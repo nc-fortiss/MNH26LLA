@@ -5,8 +5,8 @@
 2. Report that setting on VAL pairs (different ground) against "raw" (do nothing) and the
    low-sun shading augmentation, with every metric from landing/relight_eval.py.
 
-    python explore/relight_pair_eval.py          (akida-gpu env; CPU, ~10 min)
-Writes explore/relight_pair_eval.json.
+    python analysis/relight_pair_eval.py          (akida-gpu env; CPU, ~10 min)
+Writes analysis/relight_pair_eval.json.
 """
 import itertools
 import json
@@ -80,4 +80,4 @@ if __name__ == "__main__":
     (HERE / "relight_pair_eval.json").write_text(json.dumps(
         {"train_grid": fit.round(4).to_dict(orient="index"), "best_on_train": best,
          "val": summary.round(4).to_dict(orient="index"), "n_pairs": {"train": len(train), "val": len(val)}}, indent=2))
-    print("saved explore/relight_pair_eval.json")
+    print("saved analysis/relight_pair_eval.json")

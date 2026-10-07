@@ -1,9 +1,13 @@
-# Akida v1 (AKD1000): what the hardware allows for our model
+# 3 · Akida v1 reference: what the hardware allows for our model
+
+> **Answers:** the exact layer and quantization rules of Akida v1, how NPs are counted, how big a model can get, and the pitfalls we hit.
+> **Read if:** you design or debug a model. Beginner version: [2_akida_v1_basics.md](2_akida_v1_basics.md).
+> **Status:** 2026-10-05; rules from BrainChip's docs (MetaTF 2.19.3) plus our own measurements on the virtual AKD1000. The real board behaved identically ([7_hardware_jetson.md](7_hardware_jetson.md)).
 
 Our task: 256×256 grayscale crop in, 16×16 landability grid out, deployed on **Akida 1.0 / AKD1000**.
 This note has two kinds of facts. Some come from BrainChip's documentation (MetaTF 2.19.3).
 Others we **measured ourselves** by converting test models and mapping them onto a virtual
-AKD1000 with [akida_v1_probe.py](akida_v1_probe.py). Each section says which kind it is.
+AKD1000 with [akida_v1_probe.py](../analysis/akida_v1_probe.py). Each section says which kind it is.
 
 Environment used: `~/.venvs/akida` (Python 3.12, akida 2.19.3, cnn2snn 2.19.3, quantizeml 1.2.5,
 TF/tf_keras 2.19). There is no physical board, so everything here runs on the virtual device.
@@ -89,7 +93,7 @@ Source: [Akida 1.0 capabilities](https://doc.brainchipinc.com/user_guide/hardwar
 - **No dilated or grouped convolutions.** Depthwise separable convolutions must be *fused* (a single `SeparableConv2D`), not DepthwiseConv2D + 1×1 Conv2D. The unfused version is the v2 layout.
 - **Edge learning** (on-chip training of the last layer) is v1-only. It needs a FullyConnected layer with binary inputs and weights and is meant for adding classes to a classifier. It's not useful for our dense grid.
 
-**What we confirmed by trying it** ([akida_v1_probe.py](akida_v1_probe.py), section "Patterns expected to be illegal"):
+**What we confirmed by trying it** ([akida_v1_probe.py](../analysis/akida_v1_probe.py), section "Patterns expected to be illegal"):
 
 | Pattern | Result |
 |---|---|
@@ -193,5 +197,5 @@ From [Akida 2.0 capabilities](https://doc.brainchipinc.com/user_guide/hardware/2
 
 - BrainChip MetaTF docs (v2.19.3): [Akida user guide](https://doc.brainchipinc.com/user_guide/akida.html) · [QuantizeML](https://doc.brainchipinc.com/user_guide/quantizeml.html) · [CNN2SNN](https://doc.brainchipinc.com/user_guide/cnn2snn.html) · [Akida 1.0 capabilities](https://doc.brainchipinc.com/user_guide/hardware/1.0.html) · [Installation](https://doc.brainchipinc.com/installation.html)
 - [AKD1000 product brief v2.3](https://brainchip.com/wp-content/uploads/2025/08/Akida-AKD1000-SoC-Product-Brief-V2.3-Aug.25.pdf)
-- Local: [reference RESULTS.md](../mnh26lla/reference_model_v4-20261005T104031Z-1-001/reference_model_v4/RESULTS.md), [release README](../mnh26lla/release_v4-20261005T104215Z-1-001/release_v4/README.md), [tutorial notebook](../tutorial/spacecraft_pose_akida.ipynb)
-- Measurements: [akida_v1_probe.py](akida_v1_probe.py) (run with `~/.venvs/akida/Scripts/python.exe explore/akida_v1_probe.py`). The "briefly trained" rows in §5 came from one-off variants of that script that trained each model for 1–2 epochs on real crops before quantizing.
+- Local: [reference RESULTS.md](../mnh26lla/reference_model_v4-20261005T104031Z-1-001/reference_model_v4/RESULTS.md), [release README](../mnh26lla/release_v4-20261005T104215Z-1-001/release_v4/README.md) (both in the data folder, not in git), and the organizers' tutorial notebook `spacecraft_pose_akida.ipynb` (hackathon material, not in git)
+- Measurements: [akida_v1_probe.py](../analysis/akida_v1_probe.py) (run with `~/.venvs/akida/Scripts/python.exe analysis/akida_v1_probe.py`). The "briefly trained" rows in §5 came from one-off variants of that script that trained each model for 1–2 epochs on real crops before quantizing.

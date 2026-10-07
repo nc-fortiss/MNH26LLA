@@ -1,7 +1,7 @@
 """Visual tour of the Selene v4 training split.
 
-Run:  python explore/explore_train.py
-Writes PNGs to explore/figures/.
+Run:  python analysis/explore_train.py
+Writes PNGs to docs/figures/.
 """
 from pathlib import Path
 
@@ -13,7 +13,7 @@ from matplotlib.patches import Patch
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "mnh26lla" / "release_v4-20261005T104215Z-1-001" / "release_v4" / "train"
-OUT = Path(__file__).resolve().parent / "figures"
+OUT = Path(__file__).resolve().parent.parent / "docs" / "figures"
 OUT.mkdir(exist_ok=True)
 
 # ---- palette (reference dataviz palette, light mode) ----

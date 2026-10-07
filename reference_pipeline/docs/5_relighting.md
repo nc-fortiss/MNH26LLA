@@ -1,4 +1,8 @@
-# Physics relighting: turning high-sun images into low-sun images
+# 5 · Physics relighting: turning high-sun images into low-sun images
+
+> **Answers:** how the relighting augmentation works (theory), which practical problems came up and how they were fixed, and how realistic its images are.
+> **Read if:** you work on relighting, or want the full research write-up for the pitch. Its effect on the *models* is in [6_results.md](6_results.md).
+> **Status:** 2026-10-07; method final, used by `runs/rot_relight` and `runs/big_relight`.
 
 **What it is.** An image-only augmentation that takes a training frame lit at 10–30° sun
 elevation and re-renders it as if the sun stood at 4–10°, the conditions of the hidden test set.
@@ -11,7 +15,8 @@ low-sun shading augmentation (shadow overlap 0.74–0.83 vs 0.33–0.46). On 20 
 pairs it gives 9.6 % shadow vs 9.1 % in the real low-sun frames (low-sun shading: 6.1 %). On
 aligned, held-out real pairs (24° → 11°) it is on par with low-sun shading for a typical pair, and
 much better in scenes dominated by cast shadows, but occasionally overshoots (section 8).
-Whether it helps the *model* is still open (section 10).
+Its effect on the *models*: no cost on real data, about +0.02–0.03 robustness to an independently
+simulated low sun ([6_results.md](6_results.md), section 4).
 
 ### Design principle: generalize over lighting, don't imitate the renderer
 
@@ -33,7 +38,7 @@ renderer, and would teach the model its quirks. So:
    on held-out, rotated validation data), not if its images look more like the dataset's.
 
 All figures and numbers here are produced by
-[`relight_doc_figures.py`](relight_doc_figures.py) and [`relight_pair_eval.py`](relight_pair_eval.py).
+[`relight_doc_figures.py`](../analysis/relight_doc_figures.py) and [`relight_pair_eval.py`](../analysis/relight_pair_eval.py).
 
 ---
 
@@ -424,9 +429,8 @@ shading vs rotation, compared on the rotated, held-out validation sets.
    parameters if the relit shadow share is physically implausible for the target sun.
 2. Opposite-side pairs (relight a west-lit frame to an east-lit one): a stronger test, because
    photoclinometry recovers the *signed* slope.
-3. Relit copies are precomputed with randomized parameters (`precompute_relit.py`: 2 per train
-   frame, 1 per val frame). Next: train rotation + relighting vs rotation alone vs rotation +
-   low-sun shading, and compare on the rotated validation sets.
+3. Done: relit copies are precomputed with randomized parameters (`precompute_relit.py`: 2 per
+   train frame, 1 per val frame) and the training comparison is in [6_results.md](6_results.md).
 4. **Monte Carlo robustness campaign** (as in a GNC dispersion analysis): sample sun elevation,
    sun direction and photometry for held-out frames, run the *model*, and plot AUC against
    each dispersed parameter. This shows where performance degrades, not how well images match.
@@ -466,11 +470,11 @@ shading vs rotation, compared on the rotated, held-out validation sets.
 | [`landing/relight.py`](../landing/relight.py) | frames, canonicalization, forward model, inversion, relighting |
 | [`landing/relight_eval.py`](../landing/relight_eval.py) | pair finding, alignment, pair metrics |
 | [`precompute_relit.py`](../precompute_relit.py) | randomized relit copies of every frame for training |
-| [`explore/relight_synthetic_test.py`](relight_synthetic_test.py) | synthetic unit test |
-| [`explore/relight_real_preview.py`](relight_real_preview.py) | figure 6 |
-| [`explore/relight_calibrate_shadows.py`](relight_calibrate_shadows.py) | full parameter grid on shadow share |
-| [`explore/relight_pair_eval.py`](relight_pair_eval.py) | aligned pair test (section 8) |
-| [`explore/relight_doc_figures.py`](relight_doc_figures.py) | figures 1–5 and the ablation numbers |
+| [`analysis/relight_synthetic_test.py`](../analysis/relight_synthetic_test.py) | synthetic unit test |
+| [`analysis/relight_real_preview.py`](../analysis/relight_real_preview.py) | figure 6 |
+| [`analysis/relight_calibrate_shadows.py`](../analysis/relight_calibrate_shadows.py) | full parameter grid on shadow share |
+| [`analysis/relight_pair_eval.py`](../analysis/relight_pair_eval.py) | aligned pair test (section 8) |
+| [`analysis/relight_doc_figures.py`](../analysis/relight_doc_figures.py) | figures 1–5 and the ablation numbers |
 
 ## References
 

@@ -5,7 +5,7 @@
 Per run:
   1. (advisory) the float architecture passes cnn2snn.check_model_compatibility for Akida v1 on an
      AKD1000 (quantize -> convert -> map). It uses UNTRAINED weights and random calibration data, so
-     wide layers can fail spuriously with "act_step" (see explore/akida_v1_constraints.md, gotcha 1);
+     wide layers can fail spuriously with "act_step" (see docs/3_akida_v1_reference.md, gotcha 1);
      checks 2-4 on the trained .fbz are the binding ones.
   2. the saved model.fbz is an Akida v1 model with a 256x256x1 input and a 16x16x1 output
   3. it maps onto a (virtual) AKD1000 in ONE hardware sequence (hw_only=True), default map mode

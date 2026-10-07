@@ -1,6 +1,10 @@
-# Akida v1 constraints, explained from scratch
+# 2 · Akida v1 basics, explained from scratch
 
-This is the beginner version of [akida_v1_constraints.md](akida_v1_constraints.md). It covers the
+> **Answers:** what a neural network's building blocks do, and why the Akida chip restricts them (4-bit numbers, capped ReLU, no skip connections, …).
+> **Read if:** you're new to neural networks or neuromorphic hardware. The compact version is [3_akida_v1_reference.md](3_akida_v1_reference.md).
+> **Status:** 2026-10-05; stable background knowledge.
+
+This is the beginner version of [3_akida_v1_reference.md](3_akida_v1_reference.md). It covers the
 same rules but starts from zero:
 
 - what each building block of a neural network does,

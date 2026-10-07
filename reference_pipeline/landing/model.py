@@ -1,6 +1,6 @@
 """An Akida-v1-compliant fully convolutional network: 256x256x1 uint8 -> 16x16x1 logits.
 
-Every choice below is forced or suggested by the v1 rules in explore/akida_v1_constraints.md:
+Every choice below is forced or suggested by the v1 rules in docs/3_akida_v1_reference.md:
   * uint8 input, 1 channel, height <= 256          -> Input(256, 256, 1, uint8) + Rescaling inside the model
   * bounded ReLU only                              -> ReLU(max_value=6)
   * no skip connections / upsampling              -> one straight chain of layers

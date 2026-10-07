@@ -4,7 +4,7 @@ Render fake lunar terrain at e1 = 20 deg, relight it to a lower e2 with landing/
 compare against the *true* rendering at e2. Also compares the low-sun shading augmentation and "do nothing" (raw).
 Catches sign, mirror and drift bugs before touching real data.
 
-    python explore/relight_synthetic_test.py       (akida-gpu env; numpy + scipy only)
+    python analysis/relight_synthetic_test.py       (akida-gpu env; numpy + scipy only)
 """
 import sys
 from pathlib import Path
@@ -90,7 +90,7 @@ def main():
         a.imshow(img[128:384, 128:384], cmap="gray", vmin=0, vmax=np.percentile(img, 99)); a.set_title(t); a.axis("off")
     fig.suptitle("Physics relighting, synthetic test: sun from the left, known terrain (centre 256×256 shown)",
                  x=0.01, ha="left", fontsize=13, fontweight="bold")
-    out = Path(__file__).resolve().parent / "figures" / "07_relight_synthetic.png"
+    out = Path(__file__).resolve().parent.parent / "docs" / "figures" / "07_relight_synthetic.png"
     fig.savefig(out, dpi=80)
     print("saved", out)
 

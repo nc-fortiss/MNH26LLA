@@ -1,10 +1,10 @@
 """Sanity checks + figure for the rotation and low-sun shading augmentations in landing/data.py.
 
-    python explore/check_augment.py        (akida-gpu env, after prepare_data.py)
+    python analysis/check_augment.py        (akida-gpu env, after prepare_data.py)
 
 Check 1: paint each label cell into the image, rotate image and labels separately, and test that
          they still agree. A wrong rotation direction or centre would drop agreement to ~50 %.
-Writes explore/figures/06_rotation_lowsun.png.
+Writes docs/figures/06_rotation_lowsun.png.
 """
 import math
 import os
@@ -64,6 +64,6 @@ for k, e2 in enumerate((20, 10, 7, 4)):
          f"low-sun shading {sun:.0f}° → {e2}°  (shading ×{math.tan(math.radians(sun)) / math.tan(math.radians(e2)):.1f})")
 fig.suptitle("Rotation and low-sun shading augmentations (first-order shading only; cast shadows come from relighting)",
              x=0.01, ha="left", fontsize=13, fontweight="bold")
-out = Path(__file__).resolve().parent / "figures" / "06_rotation_lowsun.png"
+out = Path(__file__).resolve().parent.parent / "docs" / "figures" / "06_rotation_lowsun.png"
 fig.savefig(out, dpi=90)
 print("saved", out)

@@ -86,7 +86,7 @@ class RelightParams:
     shadow_frac: float = 0.12   # source pixels darker than this x flat level count as shadow
     # flat_win / hp_km: validated on synthetic terrain with KNOWN heights (our own physics model,
     # independent of the dataset's renderer): shadow IoU 0.38-0.54 -> 0.74-0.84 vs 31 px / 3 km, because
-    # a window smaller than the craters cancels their relief (relighting.md section 6.2-6.3)
+    # a window smaller than the craters cancels their relief (docs/5_relighting.md section 6.2-6.3)
     flat_win: int = 127         # px, local "flat ground" level (mean of lit pixels)
     hp_km: float = 8.0          # high-pass window for the recovered height, km
     smooth_rows: int = 5        # vertical smoothing of the height against row streaks, px
@@ -151,7 +151,7 @@ class RelightRanges:
       floor_frac  indirect light in shadows: none (airless body, single scattering) to a few %
       e2          low-sun landing window: Apollo planned for ~5-14 deg; widened to 3-15 deg
     The inversion settings (flat_win, hp_km, max_slope_deg) stay fixed: they were validated on
-    synthetic terrain with known heights (explore/relight_synthetic_test.py)."""
+    synthetic terrain with known heights (analysis/relight_synthetic_test.py)."""
     n: tuple = (1.0, 2.0)
     relief_gain: tuple = (0.7, 1.3)
     floor_frac: tuple = (0.0, 0.05)

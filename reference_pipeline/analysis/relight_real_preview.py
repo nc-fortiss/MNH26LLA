@@ -2,7 +2,7 @@
 
 Finds same-ground, same-sun-side pairs in train (one high sun, one low sun), relights the
 high-sun frame down to the low frame's elevation (low-sun shading and physics relighting), and shows them next to the real
-low-sun frame. Writes explore/figures/08_relight_real_preview.png.
+low-sun frame. Writes docs/figures/08_relight_real_preview.png.
 """
 import sys
 from pathlib import Path
@@ -50,6 +50,6 @@ for r, (i, j) in enumerate(pairs):
         ax[r, k].imshow(norm(img), cmap="gray", vmin=0, vmax=1); ax[r, k].set_title(t, fontsize=10); ax[r, k].axis("off")
 fig.suptitle("Physics relighting on real frames: relight a high-sun frame to its low-sun partner's elevation (full 512×512 frames)",
              x=0.01, ha="left", fontsize=13, fontweight="bold")
-out = Path(__file__).resolve().parent / "figures" / "08_relight_real_preview.png"
+out = Path(__file__).resolve().parent.parent / "docs" / "figures" / "08_relight_real_preview.png"
 fig.savefig(out, dpi=70)
 print("saved", out)

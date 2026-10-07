@@ -1,9 +1,9 @@
-"""Figures and ablation numbers for explore/relighting.md (physics relighting write-up).
+"""Figures and ablation numbers for docs/5_relighting.md (physics relighting write-up).
 
-    python explore/relight_doc_figures.py        (akida-gpu env, ~5-10 min on CPU)
+    python analysis/relight_doc_figures.py        (akida-gpu env, ~5-10 min on CPU)
 
-Writes explore/figures/09-13_*.png and explore/relight_ablation.json. Every number quoted in
-relighting.md comes from this script.
+Writes docs/figures/09-13_*.png and analysis/relight_ablation.json. Every number quoted in
+docs/5_relighting.md comes from this script.
 """
 import json
 import sys
@@ -23,7 +23,7 @@ from landing.relight import (RelightParams, canonicalize, cast_shadow, load_fram
 from landing.relight_eval import Alignment  # noqa: E402
 from relight_synthetic_test import E1, GSD, N_TRUE, fake_terrain, low_sun_float, metrics  # noqa: E402
 
-FIG = HERE / "figures"
+FIG = HERE.parent / "docs" / "figures"
 INK, INK2, MUTED, GRID, SURF = "#0b0b0b", "#52514e", "#898781", "#e1e0d9", "#fcfcfb"
 BLUE, ORANGE, AQUA, VIOLET = "#2a78d6", "#eb6834", "#1baf7a", "#4a3aa7"
 plt.rcParams.update({"figure.facecolor": SURF, "axes.facecolor": SURF, "savefig.facecolor": SURF,
@@ -32,7 +32,7 @@ plt.rcParams.update({"figure.facecolor": SURF, "axes.facecolor": SURF, "savefig.
                      "axes.titleweight": "bold", "axes.spines.top": False, "axes.spines.right": False,
                      "grid.color": GRID, "font.size": 9})
 
-# the history of the method: each step adds one fix (see relighting.md section 6)
+# the history of the method: each step adds one fix (see docs/5_relighting.md section 6)
 VARIANTS = {
     "first version": RelightParams(floor_dims=False, flat_win=31, hp_km=3.0, smooth_rows=3, max_slope_deg=90.0),
     "+ floor dims with sun": RelightParams(flat_win=31, hp_km=3.0, smooth_rows=3, max_slope_deg=90.0),

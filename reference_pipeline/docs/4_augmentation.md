@@ -1,20 +1,24 @@
-# Augmentation concepts: sun angle, shadows, and same-ground pairs
+# 4 · Augmentation: preparing the model for low sun and camera roll
+
+> **Answers:** which augmentations we use, the physics behind them, and how Ahmed's offline datasets relate to ours.
+> **Read if:** you train models. Their measured effect is in [6_results.md](6_results.md); the relighting method in depth in [5_relighting.md](5_relighting.md).
+> **Status:** 2026-10-07. Rotation is the default; both low-sun augmentations are implemented and evaluated.
 
 **Goal:** make a model trained on 10–30° sun with 0° camera roll work on test images with
 **4–10° sun** and **random roll**.
 
 | Name | `--augment` key / code | Status |
 |---|---|---|
-| **Rotation** | `rot`, `landing.data.rotate` | implemented, **default**; +0.008 AUC on the test-like val sets |
-| **Low-sun shading** | `lowsun`, `landing.data.low_sun` | implemented (sun 3–15°); no cost on the real test-like val sets, +0.024 on the independently relit val set (cross-evaluation, section 7) |
-| **Physics relighting** | `relight` (after `precompute_relit.py`), `landing/relight.py` | implemented with randomized photometry; no cost on the real test-like val sets, +0.019 on the independently simulated low-sun shading set (section 7); full write-up in [relighting.md](relighting.md) |
-| **Same-ground pairs** | `explore/relight_*.py` | sanity check for physics relighting |
+| **Rotation** | `rot`, `landing.data.rotate` | implemented, **default**; clearly helps |
+| **Low-sun shading** | `lowsun`, `landing.data.low_sun` | implemented (sun 3–15°); no cost on real data, more robust to simulated low sun |
+| **Physics relighting** | `relight` (after `precompute_relit.py`), `landing/relight.py` | implemented with randomized photometry; same effect as low-sun shading; used by the submission candidate; see [5_relighting.md](5_relighting.md) |
+| **Same-ground pairs** | `analysis/relight_*.py` | sanity check for physics relighting |
 | **Frame-based rotation datasets** (Ahmed) | `../preprocess/rotation/`, train with `--augment none` | offline datasets: exact 90° rotations + arbitrary-angle crops cut from the full frame (no black corners), area-agreement label rules; see section 3 |
 | **Contrast relighting datasets** (Ahmed) | `../preprocess/relight/` | offline version of the low-sun shading idea (median-referenced contrast stretch, k ≤ 4); see section 3 |
 
-Results so far are in section 7.
+All measured effects: [6_results.md](6_results.md).
 
-**Principle (2026-10-06):** we generalize over lighting instead of imitating the organizers' renderer. Parameters come from physics and landing operations (sun 3–15°, after Apollo's ~5–14° landing window), uncertain physics is *randomized*, and only the model's AUC on held-out rotated data decides. See [relighting.md](relighting.md), "Design principle".
+**Principle (2026-10-06):** we generalize over lighting instead of imitating the organizers' renderer. Parameters come from physics and landing operations (sun 3–15°, after Apollo's ~5–14° landing window), uncertain physics is *randomized*, and only the model's AUC on held-out rotated data decides. See [5_relighting.md](5_relighting.md), "Design principle".
 
 ---
 
@@ -121,7 +125,7 @@ Developed in parallel by Ahmed in the team repo; full documentation in
 [`preprocess/README.md`](../../preprocess/README.md),
 [`preprocess/rotation/README.md`](../../preprocess/rotation/README.md) and
 [`preprocess/relight/README.md`](../../preprocess/relight/README.md). The paths are relative to
-`reference_pipeline/explore/` in the repo. The datasets are built once, written next to the
+`reference_pipeline/docs/` in the repo. The datasets are built once, written next to the
 pipeline's cache, and trained on with `train.py --augment none` (`landing/data.py` maps their
 rows back to each original crop's sun elevation, row r → crop r % 5972).
 
@@ -172,93 +176,13 @@ sun-facing slopes and large areas become 0 (shadow), so information in the shado
 normalizations (log, median-based) might keep more detail, but **the organizers' harness decides
 the input preprocessing**. Keep p99 unless they confirm we control it.
 
-## 5. How we will know it helps
-- **Harder validation set:** low-sun val crops (10–13°) plus random rotation.
-- **Bonus from physics relighting:** relight val crops to 4–10°. That gives a *synthetic test-like val set*,
-  which is closer to test than anything else we have.
-- Compare augmentations with the same seeds and settings, ranking by AUC on these sets, not on
-  plain val (plain val ranks augmentations backwards; release README §5).
+## 5. Results
 
-## 6. Suggested order
-1. Verify the sun direction in pixel space; set up pair alignment (needed by relighting and the pair checks).
-2. Build the **physics-relighting prototype** on a few crops and check it against real pairs. → *aerospace side*
-3. In parallel: **rotation** (with mask) and **low-sun shading** in the training pipeline. → *ML side*
-4. Relit val set and harder val set; then train runs: none / rot / rot+lowsun / rot+relight, compared on them.
-
----
-
-## 7. Results so far (2026-10-06)
-
-**Test-like validation sets** (`landing/stress.py`, scored with `evaluate.py`). Checked against the
-organizers' measured test AUC of their 9 reference models:
-
-| Val set | Rank correlation with test | Ranks none / rot / rot+noise correctly? |
-|---|---|---|
-| plain val | +0.02 | no (backwards) |
-| **val rotated** | **+0.78** | **yes** |
-| **val, sun ≤ 13°, rotated** (248 crops) | **+0.78** | **yes** |
-| val + low-sun shading, rotated | +0.62 | no (and biased toward the low-sun shading model) |
-
-→ Choose models by the **rotated** val sets, not plain val.
-
-**Augmentation runs** (one seed each; differences below ~0.005 may be noise):
-
-The last two columns are **simulated** low-sun sets, each built with one of our augmentations
-(`val_synth_rot`: low-sun shading 4–10°; `val_relit_rot`: physics relighting, randomized, 3–15°).
-A model trained with a method is flattered by that method's set (*italic*), so each method is
-judged on the **other** method's set (cross-evaluation).
-
-| Run (14k model) | plain val | val rotated | val low-sun rotated | low-sun shading set | relit set |
-|---|---|---|---|---|---|
-| baseline (90° rotations + mirror) | **0.934** | 0.900 | 0.896 | 0.883 | – |
-| rotation | 0.927 | 0.908 | 0.904 | 0.886 | 0.876 |
-| rotation (second seed) | 0.926 | 0.908 | 0.903 | 0.883 | 0.878 |
-| rotation + low-sun shading 4–10° | 0.926 | 0.907 | 0.902 | *0.908* | 0.894 |
-| rotation + low-sun shading 3–15° | 0.926 | 0.908 | **0.904** | *0.909* | **0.901** |
-| rotation + physics relighting 3–15° | 0.927 | **0.909** | 0.903 | **0.904** | *0.904* |
-
-- Seed noise is ≈ 0.001 (two seeds of rotation), so differences on the real test-like sets are
-  within noise: **neither low-sun augmentation costs anything on real data.**
-- **Both transfer to the other method's simulation:** relighting +0.019 on the low-sun shading set,
-  low-sun shading (3–15°) +0.024 on the relit set, both relative to rotation alone. Training on a
-  simulated low sun buys robustness that doesn't depend on which simulator produced the test
-  images.
-- **The wider, operationally chosen range wins:** low-sun shading 3–15° beats 4–10° on the relit
-  set (0.901 vs 0.894).
-- Bigger models without low-sun augmentation are the most fragile (see the model-size table:
-  relit set 0.883 / 0.880). Next: the biggest model with low-sun augmentation.
-
-**Model size** (all with rotation; NP cost doesn't count in the ranking):
-
-| Run | params | NPs (min) | val rotated | val low-sun rotated | low-sun shading set | relit set |
-|---|---|---|---|---|---|---|
-| reference size | 14k | 9 | 0.908 | 0.904 | 0.886 | 0.876 |
-| + 2 context blocks at 16×16 | 50k | 11 | 0.918 | 0.912 | **0.897** | **0.883** |
-| ×2 width + 2 context blocks | 188k | 18 | **0.921** | **0.916** | 0.888 | 0.880 |
-| ×2 width + 2 context blocks, + low-sun shading 3–15° | 188k | 18 | **0.921** | **0.916** | *0.921* | **0.910** |
-| ×2 width + 2 context blocks, + physics relighting 3–15° | 188k | 18 | **0.921** | 0.916 | **0.916** | *0.917* |
-
-More capacity helps on the real sets, but without low-sun augmentation the bigger models lose more
-under simulated low sun (the 188k model drops 0.041 from val rotated to the relit set). **Adding a
-low-sun augmentation removes most of that loss at no cost on real data**: +0.030 (low-sun shading,
-judged on the relit set) and +0.028 (relighting, judged on the low-sun shading set), larger than
-for the small model (+0.02). **Submission candidate: 188k + physics relighting** (`runs/big_relight`;
-best plain val 0.940, best cross-evaluation), with 188k + low-sun shading as a near-equal backup.
-
-**Physics relighting, synthetic terrain** (`explore/relight_synthetic_test.py`; true terrain known,
-similarity to the true low-sun rendering):
-
-| Target sun | raw | low-sun shading | physics relighting (final) |
-|---|---|---|---|
-| 10° | r 0.90 / shadow IoU 0.36 | 0.91 / 0.46 | **0.96 / 0.83** |
-| 7° | 0.82 / 0.22 | 0.84 / 0.36 | **0.93 / 0.78** |
-| 4° | 0.69 / 0.12 | 0.71 / 0.33 | **0.89 / 0.74** |
-
-**Physics relighting, real frames** (`explore/relight_calibrate_shadows.py`, 20 same-ground,
-same-sun-side train pairs, 23.8° → 11.9°): the real low-sun partners have **9.1 %** shadow. The
-first settings (31 px flat-field window, 3 km high-pass) gave only 5.1 %, because a window smaller
-than the craters cancels their relief. With **127 px / 8 km** (now the defaults) relit frames have
-**9.6 %**. On aligned, held-out real pairs (24° → 11°) physics relighting is on par with low-sun
-shading for a typical pair and far better where cast shadows dominate (details and the per-pair
-table in [relighting.md](relighting.md), section 8). These comparisons with the renderer's frames
-are sanity checks only, not tuning targets.
+Measured on the test-like validation sets (all numbers: [6_results.md](6_results.md)):
+- **Rotation** clearly helps, as the organizers also found on the real test set.
+- **Low-sun shading and physics relighting** cost nothing on real data and make the models clearly
+  more robust to a simulated low sun, even one simulated by the *other* method. They work about
+  equally well; the wider 3–15° sun range beats aiming at the test's 4–10°.
+- The submission candidate combines the largest model with physics relighting (`runs/big_relight`).
+- How realistic the relit images are (synthetic terrain, real image pairs) is method-level evidence,
+  kept in [5_relighting.md](5_relighting.md), sections 7–8.

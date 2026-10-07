@@ -8,7 +8,7 @@ from cnn2snn import AkidaVersion, convert, set_akida_version
 from quantizeml.models import QuantizationParams, quantize
 
 # Akida v1 quantization rules: 8-bit first-layer weights, 4-bit everything else,
-# one activation scale per layer (per-tensor) -- see explore/akida_v1_constraints.md section 4.
+# one activation scale per layer (per-tensor) -- see docs/3_akida_v1_reference.md section 4.
 QPARAMS_V1 = QuantizationParams(input_weight_bits=8, weight_bits=4, activation_bits=4,
                                 per_tensor_activations=True)
 

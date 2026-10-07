@@ -6,7 +6,7 @@ default (AllNps) and Minimal map modes. Weights are untrained: this only measure
 what is legal and what it costs on the chip, not accuracy.
 
 Run with the akida venv:
-    ~/.venvs/akida/Scripts/python.exe explore/akida_v1_probe.py
+    ~/.venvs/akida/Scripts/python.exe analysis/akida_v1_probe.py
 """
 import os
 
