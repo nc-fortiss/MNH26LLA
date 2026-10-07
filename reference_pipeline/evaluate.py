@@ -1,10 +1,11 @@
-"""Score Akida models (.fbz) on plain val and the harder, test-like val sets (landing/stress.py).
+"""Score Akida models (.fbz) on plain val and the general robustness sets (landing/stress.py):
+rotated val, and val re-lit across a sweep of sun elevations with two independent simulators.
 
     python evaluate.py runs/baseline runs/rot          # run folders or .fbz files
-    python evaluate.py --reference                     # + the organizers' 9 reference models
+    python evaluate.py --reference                     # + the organizers' 9 reference models (baselines)
 
-The organizers' test ranking of their reference arms is rot > rot_noise > none (release README).
-A val set that reproduces that ranking is one we can trust for choosing augmentations.
+Results are merged into runs/stress_eval.json. Select models by robustness (rotated val, and the
+mean / worst case over the lighting sweep), not by plain val.
 """
 import argparse
 import json
@@ -34,12 +35,13 @@ def main():
     if a.reference:
         fbzs.update({f"ref_{f.stem.removeprefix('arm_')}": f for f in sorted(REFERENCE_DIR.glob("arm_*.fbz"))})
 
-    sets = stress.build(data.load("val"))
-    print({k: len(v["x"]) for k, v in sets.items()}, "crops per set")
+    val = data.load("val")
+    sets = stress.build(val)
+    print("sets:", ", ".join(sets))
     out = Path(a.out)
     rows = json.loads(out.read_text()) if out.exists() else {}
     for name, fbz in fbzs.items():
-        rows[name] = stress.evaluate_fbz(fbz, sets)
+        rows[name] = stress.evaluate_fbz(fbz, sets, sun=val["sun"])
         print(name, {k: round(v["auc"], 4) for k, v in rows[name].items()})
         out.write_text(json.dumps(rows, indent=2))                  # save after each model
     stress.print_table({k: rows[k] for k in fbzs})

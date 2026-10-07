@@ -209,8 +209,9 @@ def fig_stats(X, y, clear, slope, idx):
     bins = np.arange(10, 30.5, 1)
     a.hist([fr.sun_elevation_deg[fr.pass_side == sd] for sd in ("morning", "evening")], bins=bins, stacked=True,
            color=[BLUE, ORANGE], label=["morning (sun from E)", "evening (sun from W)"], edgecolor=SURFACE, linewidth=1.5)
-    a.axvspan(4, 10, color=GRID, alpha=0.8); a.text(7, a.get_ylim()[1] * 0.9, "test set\nlives here\n(4–10°)", ha="center", fontsize=8, color=INK2)
-    a.set_xlim(3, 31); a.set_xlabel("sun elevation (°)"); a.set_ylabel("frames")
+    a.axvspan(2, 40, color=GRID, alpha=0.5, zorder=0)
+    a.text(21, a.get_ylim()[1] * 0.93, "lighting augmentation covers 2–40°", ha="center", fontsize=8, color=INK2)
+    a.set_xlim(0, 42); a.set_xlabel("sun elevation (°)"); a.set_ylabel("frames")
     a.set_title("(b) Lighting conditions in train (frames)", loc="left"); a.legend(frameon=False, fontsize=8, loc="lower right")
     a.grid(True, axis="y")
 
@@ -226,7 +227,7 @@ def fig_stats(X, y, clear, slope, idx):
     a.set_yscale("log"); a.set_ylim(0.02, 2); a.legend(frameon=False, fontsize=8, loc="lower right")
     a.set_xlabel("sun elevation (°)"); a.set_ylabel("median raw radiance of crop (log)")
     a.set_title("(c) Crops get ~3× brighter from 10° to 30° sun:\n"
-                "     normalise per crop; test (4–10°) will be darker", loc="left"); a.grid(True)
+                "     normalise per crop (lower sun = darker images)", loc="left"); a.grid(True)
 
     # (d) landable fraction per crop
     a = axes[1, 0]

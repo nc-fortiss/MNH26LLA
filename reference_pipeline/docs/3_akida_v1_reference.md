@@ -139,7 +139,7 @@ To see how much room there is, we mapped test models onto a virtual AKD1000 in `
 What this means:
 
 - **The NP budget is set by feature-map size × channels, not by parameter count.** Early layers at 64×64 and 128×128 resolution dominate. Layers at 16×16 are cheap: four extra 256-channel blocks cost only +4 NPs.
-- **Depth at 16×16 is the cheap way to grow the receptive field.** The label is non-local (a cell is unlandable if a hazard is within 250 m ≈ 4.3 px of it), and low-sun test images cast long shadows, so a wider view helps.
+- **Depth at 16×16 is the cheap way to grow the receptive field.** The label is non-local (a cell is unlandable if a hazard is within 250 m ≈ 4.3 px of it), and at low sun shadows reach far, so a wider view helps.
 - Wide layers at high resolution are what run out of NPs (512+ channels at 32×32 or larger).
 - We don't yet know **which map mode the organizers' scoring uses to count NPs**. Our copy has no `score_submission.py`. If NP count is judged, `Minimal` vs `AllNps` matters a lot.
 
@@ -177,7 +177,7 @@ Design options, all within v1 limits:
 - **Width and depth.** The reference (14 k params) leaves a lot unused. ×2 width plus 4–6 blocks at 16×16 still fits in about 20 NPs.
 - **3-channel input.** The input layer accepts 3 channels. We could feed three host-computed views of the same crop, for example the p99 normalization, a gamma-boosted version for shadow detail, and local contrast. The trade-off: the 3×3 input layer drops to at most 192 filters, which is plenty.
 - **Whole-crop context.** A Flatten → Dense(256) head maps on v1, but expect a bigger quantization hit (see §6.3). The fully convolutional head is the safer default.
-- **Robustness to the test shift** (low sun, random roll) comes from training: rotation augmentation and per-crop normalization, not from the hardware.
+- **Robustness to lighting and camera heading** comes from training (rotation and lighting augmentation, per-crop normalization), not from the hardware.
 
 ---
 

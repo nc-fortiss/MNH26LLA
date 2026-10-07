@@ -99,7 +99,8 @@ class RelightParams:
 
 def relight_canonical(img: np.ndarray, e1: float, e2: float, gsd: float, p: RelightParams = RelightParams(),
                       steps: dict | None = None):
-    """Relight one canonical frame from elevation e1 to e2 (degrees). Returns (image, diagnostics).
+    """Relight one canonical frame from elevation e1 to e2 (degrees), lower or higher. Returns
+    (image, diagnostics). When raising the sun, pixels in the source's shadows stay dark.
     Pass a dict as `steps` to receive the intermediate arrays (for figures and debugging)."""
     img = img.astype(np.float32)
     rough = np.median(img)
@@ -149,23 +150,22 @@ class RelightRanges:
                   2 = a renderer that applies cos i twice. Both plausible -> sample between.
       relief_gain photoclinometry's known relief-scale error (10-20 %+) -> +-30 %
       floor_frac  indirect light in shadows: none (airless body, single scattering) to a few %
-      e2          low-sun landing window: Apollo planned for ~5-14 deg; widened to 3-15 deg
+      e2          general lighting randomization: 2-40 deg, lower OR higher than the source sun
+                  (grazing light to fairly high sun, beyond both ends of the 10-30 deg training data).
+                  Raising the sun keeps the source's shadows dark (their content is unknown), so
+                  > 40 deg is left out: the images would become physically inconsistent.
     The inversion settings (flat_win, hp_km, max_slope_deg) stay fixed: they were validated on
     synthetic terrain with known heights (analysis/relight_synthetic_test.py)."""
     n: tuple = (1.0, 2.0)
     relief_gain: tuple = (0.7, 1.3)
     floor_frac: tuple = (0.0, 0.05)
-    e2: tuple = (3.0, 15.0)
-    min_drop_deg: float = 3.0    # only relight if the sun drops by at least this much
+    e2: tuple = (2.0, 40.0)
 
     def sample(self, rng: np.random.Generator, e1: float):
-        """Random (RelightParams, e2) for a frame lit at e1, or None if e1 is already too low."""
-        hi = min(self.e2[1], e1 - self.min_drop_deg)
-        if hi <= self.e2[0]:
-            return None
+        """Random (RelightParams, e2) for a frame lit at e1 (e2 may be lower or higher than e1)."""
         p = RelightParams(n=float(rng.uniform(*self.n)), relief_gain=float(rng.uniform(*self.relief_gain)),
                           floor_frac=float(rng.uniform(*self.floor_frac)))
-        return p, float(rng.uniform(self.e2[0], hi))
+        return p, float(rng.uniform(*self.e2))
 
 
 def relight_frame(frame: np.ndarray, meta_row, e2: float, p: RelightParams = RelightParams()):

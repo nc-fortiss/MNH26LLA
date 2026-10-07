@@ -107,13 +107,14 @@ def rotate(x, t, angle):
 
 
 def low_sun(x, e1_deg, e2_deg, window: int = 31):
-    """Low-sun shading augmentation ("lowsun"): first-order physics of lowering the sun from e1 to
-    e2 (degrees).
+    """Sun shading augmentation (key "lowsun", historical name): first-order physics of moving the
+    sun from elevation e1 to e2 (degrees), lower OR higher.
 
     Brightness ~ sin(e + s) for a slope s along the sun direction, so relative to flat ground
-    I/I_flat ~ 1 + s*cot(e). Lowering the sun multiplies every brightness variation by
-    g = cot(e2)/cot(e1) = tan(e1)/tan(e2). Where the result drops below 0 the slope faces away
-    from the sun by more than e2: self-shadow, black. The "flat" level is a local mean over
+    I/I_flat ~ 1 + s*cot(e). Moving the sun multiplies every brightness variation by
+    g = cot(e2)/cot(e1) = tan(e1)/tan(e2): > 1 for a lower sun (more contrast, new self-shadow where
+    the result drops below 0), < 1 for a higher sun (less contrast). Limitation when raising the
+    sun: shadows already in the image stay dark, since what lies inside them is unknown. The "flat" level is a local mean over
     `window` px, which also absorbs albedo changes. Cast shadows are NOT modelled (see landing/relight.py).
     Input/output are uint8 crops after the per-crop p99 normalisation; output is re-normalised."""
     f = tf.cast(x, tf.float32)
@@ -129,11 +130,14 @@ def low_sun(x, e1_deg, e2_deg, window: int = 31):
 AUGMENTS = {"flip_rot90", "rot", "lowsun", "relight"}
 
 
-def _augment_fn(modes: set, lowsun_p: float, lowsun_range=(3.0, 15.0)):   # low-sun landing window, widened
+def _augment_fn(modes: set, lowsun_p: float, sun_range=(2.0, 40.0)):
+    """sun_range: target sun elevations, drawn uniformly, lower or higher than the crop's own sun.
+    General lighting randomization: grazing light to fairly high sun, beyond both ends of the
+    training data (10-30 deg)."""
     def fn(x, t, sun):
         if "lowsun" in modes:                                       # photometric first, then geometry
-            e2 = tf.random.uniform([], *lowsun_range)
-            apply = (tf.random.uniform([]) < lowsun_p) & (sun > e2)
+            e2 = tf.random.uniform([], *sun_range)
+            apply = (tf.random.uniform([]) < lowsun_p) & (tf.abs(sun - e2) > 0.5)
             x = tf.cond(apply, lambda: low_sun(x, sun, e2), lambda: x)
         if "rot" in modes:                                          # any angle = any roll / sun azimuth
             x, t = _random_flip(x, t)
@@ -181,7 +185,8 @@ def _relit_source(split_data: dict, relit: dict, relight_p: float):
 
 
 def make_dataset(split_data: dict, batch_size: int, shuffle: bool, augment: str = "none", seed: int = 0,
-                 lowsun_p: float = 0.5, relit: dict | None = None, relight_p: float = 0.5):
+                 lowsun_p: float = 0.5, relit: dict | None = None, relight_p: float = 0.5,
+                 sun_range: tuple = (2.0, 40.0)):
     """augment: "none" or a '+'-joined combination of flip_rot90 / rot / lowsun / relight,
     e.g. "rot+relight" (relight needs `relit` from load_relit)."""
     modes = set() if augment == "none" else set(augment.split("+"))
@@ -200,7 +205,7 @@ def make_dataset(split_data: dict, batch_size: int, shuffle: bool, augment: str 
     if pick is not None:
         ds = ds.map(pick, num_parallel_calls=tf.data.AUTOTUNE)
     if modes - {"relight"}:
-        ds = ds.map(_augment_fn(modes - {"relight"}, lowsun_p), num_parallel_calls=tf.data.AUTOTUNE)
+        ds = ds.map(_augment_fn(modes - {"relight"}, lowsun_p, sun_range), num_parallel_calls=tf.data.AUTOTUNE)
     else:
         ds = ds.map(lambda x, t, sun: (x, t))
     return ds.batch(batch_size).prefetch(tf.data.AUTOTUNE)

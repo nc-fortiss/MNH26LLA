@@ -1,7 +1,7 @@
 # 7 · Running on the AKD1000 (Jetson AGX Orin, over SSH)
 
 > **Answers:** how to run a model on the physical Akida board from your own laptop, keep the Jetson's code up to date, get the results back, and fix the chip when it hangs.
-> **Read if:** you want to run something on the chip. Measured numbers are in [6_results.md](6_results.md), section 5 (and only there).
+> **Read if:** you want to run something on the chip. Measured numbers are in [6_results.md](6_results.md), section 6 (and only there).
 > **Status:** 2026-10-07. Every step tested over SSH: chip-hang fix, git loop, `nohup` runs, logs copied back. All 7 models run so far, including the submission candidate, give chip = simulator exactly.
 
 The board is connected to an NVIDIA Jetson AGX Orin (ARM, `aarch64`). The Jetson's system Python is
@@ -107,7 +107,7 @@ The per-model JSON files aren't in git. Copy them if you need them:
 ```bash
 scp 'marius@10.0.32.38:~/obhHackathon/MNH26LLA/reference_pipeline/runs/big_relight/akida_run_*.json' reference_pipeline/runs/big_relight/
 ```
-New hardware numbers go into [6_results.md](6_results.md), section 5, and nowhere else.
+New hardware numbers go into [6_results.md](6_results.md), section 6, and nowhere else.
 
 ### Short runs in one command
 
@@ -207,5 +207,6 @@ rm -rf ~/akida-venv ~/.local/share/uv ~/.local/bin/uv ~/.local/bin/uvx ~/obhHack
 | 2026-10-07 | rerun of the four small models: same scores as the day before | `2026-10-07_rerun_4models.txt` |
 | 2026-10-07 | `rot_big` with 64 crops, then the full val set: runs fine | `2026-10-07_rot_big_n64.txt`, `2026-10-07_rot_big_full.txt` |
 | 2026-10-07 | `big_relight` with 64 crops, then `big_relight` + `big_lowsun` on the full val set (run by Claude over SSH; the Jetson's clone already had both models): both identical to the simulator | `2026-10-07_big_relight_n64.txt`, `2026-10-07_big_models_full.txt` |
+| 2026-10-07 | `big_relight_gen` (current candidate, copied to `~/hw_models/` outside the clone by Claude over SSH): 64 crops, then the full val set; identical to the simulator | `2026-10-07_big_relight_gen_n64.txt`, `2026-10-07_big_relight_gen_full.txt` |
 
-Results of all sessions: [6_results.md](6_results.md), section 5.
+Results of all sessions: [6_results.md](6_results.md), section 6.

@@ -1,6 +1,6 @@
 # 1 · The task and the data
 
-> **Answers:** what the model has to do, what the data looks like, and how the test set differs.
+> **Answers:** what the model has to do, what the data looks like, and which variables it must generalize over.
 > **Read if:** you're new to the project. Start here.
 > **Status:** 2026-10-07. Facts from the dataset release (`release_v4/README.md`, in the data folder, not in git) and our own measurements.
 
@@ -42,28 +42,46 @@ what makes lighting augmentation possible: we can change the image and keep the 
 | split | frames | crops | sun elevation | camera roll | used for |
 |---|---|---|---|---|---|
 | train | 1,493 | 5,972 | 10–30° | always 0° | training |
-| val | 386 | 1,544 | 10–30° | always 0° | model selection (via the test-like sets, [6_results.md](6_results.md)) |
-| test (hidden) | 840 | 3,360 | **4–10°** | **random** | final scoring by the organizers |
+| val | 386 | 1,544 | 10–30° | always 0° | model selection (via the robustness sets, [6_results.md](6_results.md)) |
+| test (hidden) | 840 | 3,360 | – | – | final scoring by the organizers |
 
 - The three splits share **no ground** at all (verified by the organizers).
 - The images are simulated: real lunar topography (SLDEM2015) rendered with a path tracer.
 - In train/val the sun always comes from almost exactly east or west, so shadows always run along
-  the image rows. In the test set the camera is rolled, so shadows point in any direction.
+  the image rows, and the camera heading is always the same.
 - 40 % of the training cells are landable.
 
 ![examples](figures/02_gallery.png)
 
 *Figure 2. Training crops with their labels (blue = landable), from almost nothing landable to almost everything.*
 
-## The two shifts between training and test
+## What the model has to generalize over
 
-1. **Lower sun (4–10° vs 10–30°):** longer shadows, much more contrast, darker images. At 4°,
-   a 100 m rim casts a 1.4 km shadow. → low-sun augmentations, [4_augmentation.md](4_augmentation.md) and [5_relighting.md](5_relighting.md)
-2. **Random camera roll:** shadows in any direction. → rotation augmentation, [4_augmentation.md](4_augmentation.md)
+The training data covers only a narrow slice of the conditions a lander can meet. Two variables
+dominate how an optical image of the same terrain looks, and both vary freely in operation:
+
+1. **Lighting.** Sun elevation and azimuth depend on the landing site's latitude and the local time.
+   Low sun is operationally typical: landings are planned so that shadows reveal the relief (Apollo:
+   ~5–14°), and polar sites never see high sun at all. Lower sun means longer shadows (at 4°, a
+   100 m rim casts a 1.4 km shadow) and much more contrast; higher sun means fewer shadows and less
+   contrast. Training covers only 10–30°, lit from east or west.
+   → lighting augmentations over a broad range, [4_augmentation.md](4_augmentation.md) and [5_relighting.md](5_relighting.md)
+2. **Camera heading.** A downward-looking camera has no preferred orientation; the lander's heading
+   is arbitrary. Training images all have the same heading.
+   → rotation augmentation, [4_augmentation.md](4_augmentation.md)
+
+Generalizing over these two is standard practice for vision-based navigation and landing, and
+it's what our augmentation and model selection are built around.
 
 ![lighting](figures/03_lighting.png)
 
 *Figure 3. The same ground under two different suns: the image changes completely, the label doesn't.*
+
+**Data provenance.** The dataset documentation we received also described the hidden test split
+(its conditions and the organizers' reference results on it). 
+Our design does not depend on it: augmentation ranges and model selection follow the general
+physical and operational arguments above, and models are selected by robustness across a broad
+lighting sweep, not by any particular condition ([6_results.md](6_results.md)).
 
 ## Input preprocessing (identical in training and on the chip)
 

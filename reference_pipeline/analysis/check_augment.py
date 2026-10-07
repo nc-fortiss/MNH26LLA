@@ -1,4 +1,4 @@
-"""Sanity checks + figure for the rotation and low-sun shading augmentations in landing/data.py.
+"""Sanity checks + figure for the rotation and sun-shading augmentations in landing/data.py.
 
     python analysis/check_augment.py        (akida-gpu env, after prepare_data.py)
 
@@ -56,13 +56,13 @@ show(ax[0, 0], x, t[i], f"original, sun {sun:.0f}° (labels on top)")
 xr, tr = data.rotate(x, t[i], ang)
 show(ax[0, 1], xr, tr, "rotation 35° (corner cells invalid = no colour)")
 xl = data.low_sun(x, sun, 7.0)
-show(ax[0, 2], xl, None, "low-sun shading, 27° → 7°")
+show(ax[0, 2], xl, None, "sun shading, 27° → 7°")
 xlr, tlr = data.rotate(xl, t[i], ang)
-show(ax[0, 3], xlr, tlr, "low-sun shading + rotation (training input)")
-for k, e2 in enumerate((20, 10, 7, 4)):
+show(ax[0, 3], xlr, tlr, "sun shading + rotation (training input)")
+for k, e2 in enumerate((40, 20, 7, 4)):
     show(ax[1, k], data.low_sun(x, sun, float(e2)), None,
-         f"low-sun shading {sun:.0f}° → {e2}°  (shading ×{math.tan(math.radians(sun)) / math.tan(math.radians(e2)):.1f})")
-fig.suptitle("Rotation and low-sun shading augmentations (first-order shading only; cast shadows come from relighting)",
+         f"sun shading {sun:.0f}° → {e2}°  (shading ×{math.tan(math.radians(sun)) / math.tan(math.radians(e2)):.1f})")
+fig.suptitle("Rotation and sun-shading augmentations (first-order shading only; cast shadows come from relighting)",
              x=0.01, ha="left", fontsize=13, fontweight="bold")
 out = Path(__file__).resolve().parent.parent / "docs" / "figures" / "06_rotation_lowsun.png"
 fig.savefig(out, dpi=90)

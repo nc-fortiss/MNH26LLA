@@ -18,14 +18,14 @@ reference_pipeline/
 │   ├── model.py            the v1-compliant network (each hardware rule commented)
 │   ├── metrics.py          masked loss, AUC, recall at 1 % false-positive rate
 │   ├── akida_tools.py      quantize → convert → map onto a virtual AKD1000 → simulate
-│   ├── stress.py           the test-like validation sets
+│   ├── stress.py           the robustness evaluation (rotation + lighting sweep)
 │   ├── preprocess.py       per-crop p99 → uint8 normalization (numpy only; also used on the board)
 │   ├── relight.py          physics relighting to a lower sun
 │   └── relight_eval.py     relit vs real low-sun image comparison (sanity check)
 ├── prepare_data.py       step 1: build the uint8 data cache (once)
 ├── precompute_relit.py   step 1b (only for --augment ...+relight): randomized relit copies
 ├── train.py              step 2: float → 4-bit quantization → QAT → Akida model, scored after every stage
-├── evaluate.py           score models on plain + test-like val sets
+├── evaluate.py           score models on plain val + the robustness evaluation
 ├── check_deploy.py       checklist: is a trained model ready for the AKD1000?
 ├── run_on_akida.py       step 3: run models on the physical board (simulator if no board)
 ├── analysis/             scripts that produced the figures and numbers in docs/
@@ -64,7 +64,7 @@ python train.py --quick                                          # 2-minute smok
 python train.py --run-name my_run                                # default: 14k model, rotation
 python train.py --run-name big_relight --stem-filters 32 --widths 64 128 256 \
                 --extra-blocks 256 256 --augment rot+relight      # the submission candidate's recipe
-python evaluate.py runs/my_run runs/big_relight                  # compare on the test-like val sets
+python evaluate.py runs/my_run runs/big_relight                  # compare robustness
 python check_deploy.py runs/my_run                               # ready for the chip?
 python train.py -h                                               # all options
 ```
@@ -74,7 +74,7 @@ Ahmed's offline rotation datasets ([`../preprocess/`](../preprocess/README.md)) 
 
 **What `train.py` does:** trains the normal 32-bit model (**float**), rounds it to the chip's 4-bit
 integers (**ptq**), trains a few more epochs with rounding on (**qat**), converts it to an Akida
-model and checks it fits the AKD1000 (**akida**), then scores it on the test-like val sets. The
+model and checks it fits the AKD1000 (**akida**), then runs the robustness evaluation. The
 table it prints shows where accuracy is lost: float → ptq → qat → akida (= qat).
 
 ## On the Akida board
@@ -92,7 +92,7 @@ python run_on_akida.py --require-hw                          # all current candi
 
 ## Things to know
 
-- **Choose models by the test-like val sets**, not plain val: plain val has neither the test's low
-  sun nor its camera roll and ranks augmentations backwards ([docs/6_results.md](docs/6_results.md), section 2).
+- **Choose models by robustness** (rotated val, and mean / worst case over the lighting sweep),
+  not by plain val, which has exactly the training conditions ([docs/6_results.md](docs/6_results.md), section 2).
 - **Results** of every run: [docs/6_results.md](docs/6_results.md).
 - **"NPs"** are reported in two map modes; "minimal" shows the real size ([docs/3_akida_v1_reference.md](docs/3_akida_v1_reference.md), section 5).

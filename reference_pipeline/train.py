@@ -51,12 +51,15 @@ def parse_args() -> Config:
     p.add_argument("--augment", default=c.augment, help="none | flip_rot90 | rot | lowsun, combine with +")
     p.add_argument("--lowsun-p", type=float, default=c.lowsun_p)
     p.add_argument("--relight-p", type=float, default=c.relight_p)
+    p.add_argument("--sun-range", type=float, nargs=2, default=list(c.sun_range),
+                   help="target sun elevations (deg) for the lowsun shading augmentation")
     p.add_argument("--qat-epochs", type=int, default=c.qat_epochs)
     p.add_argument("--qat-lr", type=float, default=c.qat_lr)
     p.add_argument("--akida-eval-n", type=int, default=c.akida_eval_n)
     p.add_argument("--quick", action="store_true")
     a = vars(p.parse_args())
     a["widths"], a["extra_blocks"] = tuple(a["widths"]), tuple(a["extra_blocks"])
+    a["sun_range"] = tuple(a["sun_range"])
     cfg = Config(**a)
     if cfg.quick:                                                   # tiny everything: does the pipeline run?
         cfg.run_name, cfg.epochs, cfg.qat_epochs = cfg.run_name + "_quick", 2, 1
@@ -89,7 +92,8 @@ def main():
     train, val = data.load("train", limit[0]), data.load("val", limit[1])
     relit = data.load_relit("train", limit[0]) if "relight" in cfg.augment else None
     train_ds = data.make_dataset(train, cfg.batch_size, shuffle=True, augment=cfg.augment, seed=cfg.seed,
-                                 lowsun_p=cfg.lowsun_p, relit=relit, relight_p=cfg.relight_p)
+                                 lowsun_p=cfg.lowsun_p, relit=relit, relight_p=cfg.relight_p,
+                                 sun_range=cfg.sun_range)
     print(f"train {len(train['x'])} crops | val {len(val['x'])} crops | base rate {train['y'].mean():.3f}")
     results, t0 = {}, time.time()
 
@@ -125,9 +129,9 @@ def main():
     results["akida"]["max_abs_diff_vs_qat"] = float(np.abs(a_logits - q_logits[:n]).max())
     print("akida:", results["akida"])
 
-    # 5. harder, test-like val sets (rotation, low sun) -- what we choose augmentations by ---
+    # 5. general robustness: rotation + lighting sweep (landing/stress.py) -- what we select by
     if not cfg.quick:
-        results["stress"] = stress.evaluate_fbz(fbz, stress.build(val))
+        results["stress"] = stress.evaluate_fbz(fbz, stress.build(val), sun=val["sun"])
         stress.print_table({cfg.run_name: results["stress"]})
 
     results["params"], results["minutes"] = int(model.count_params()), round((time.time() - t0) / 60, 1)

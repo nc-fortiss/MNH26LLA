@@ -168,7 +168,7 @@ widens the view a bit, and each downsampling step makes later layers widen it fa
 
 This matters a lot here. A cell counts as unlandable if a hazard lies **within 250 m** of it, even
 outside the cell (250 m ≈ 4.3 pixels). So the model must look beyond each cell's own 16 × 16
-pixels. Low-sun test images also cast long shadows that extend far from the crater causing them.
+pixels. At low sun, shadows also extend far from the crater causing them.
 The reference model sees 63 px (about 3.7 km) per output cell.
 
 ### Parameters
@@ -438,8 +438,8 @@ exists.
    mapping step. Always map with `hw_only=True` as part of the pipeline.
 3. **After mapping, the simulator stops working.** Once a model is mapped to a *virtual* device it
    expects a real chip. To evaluate a model, load it fresh from the `.fbz` file and don't map it.
-4. **Dark images and 8 bits.** The chip takes 0–255 integers. Without per-image normalization the
-   very dark low-sun test images would use only a handful of those 256 values and lose most of
+4. **Dark images and 8 bits.** The chip takes 0–255 integers. Without per-image normalization
+   very dark low-sun images would use only a handful of those 256 values and lose most of
    their detail. That's why we divide each crop by its own brightness (99th percentile) first.
 5. **No power or speed numbers.** We have no physical board, so we can't measure latency or energy
    and must not claim any.
@@ -464,8 +464,8 @@ What we're free to change, within the rules:
 - the number of channels,
 - how many layers sit at the 16 × 16 stage,
 - using 3 input channels,
-- the training tricks (rotation augmentation against the test set's random camera roll,
-  normalization against its dark images).
+- the training tricks (rotation augmentation for any camera heading, lighting augmentation for
+  any sun elevation, normalization against dark images).
 
 ---
 

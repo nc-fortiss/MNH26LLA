@@ -2,7 +2,7 @@
 
     python analysis/relight_doc_figures.py        (akida-gpu env, ~5-10 min on CPU)
 
-Writes docs/figures/09-13_*.png and analysis/relight_ablation.json. Every number quoted in
+Writes docs/figures/09-15_*.png and analysis/relight_ablation.json. Every number quoted in
 docs/5_relighting.md comes from this script.
 """
 import json
@@ -81,6 +81,82 @@ def fig_geometry():
     axes[1].set_xlabel("distance along the sun direction (km)  ·  vertical exaggeration ≈ 15×")
     fig.suptitle("Why low sun is hard: the same terrain at 25° and 7°", x=0.01, ha="left", fontsize=13, fontweight="bold")
     fig.savefig(FIG / "09_relight_geometry.png", dpi=100); plt.close(fig)
+
+
+# ---------------------------------------------------------------- 14/15 vector diagrams for section 2
+SUN = "#d08c00"
+S_DEG, E_DEG = 15.0, 25.0                                           # exaggerated so the angles are readable
+MATH = {"mathtext.fontset": "cm", "font.size": 12}
+
+
+def arc(ax, r, a0, a1, color, label, lr=None):
+    """Arc around the origin from angle a0 to a1 (degrees), labelled at its middle."""
+    t = np.radians(np.linspace(a0, a1, 60))
+    ax.plot(r * np.cos(t), r * np.sin(t), color=color, lw=1.2)
+    m = np.radians((a0 + a1) / 2); lr = lr or r + 0.12
+    ax.text(lr * np.cos(m), lr * np.sin(m), label, color=color, ha="center", va="center")
+
+
+def vec(ax, v, color, label, lpos, ha="center"):
+    ax.annotate("", v, (0, 0), arrowprops=dict(arrowstyle="-|>", color=color, lw=1.8, shrinkA=0, shrinkB=0,
+                                               mutation_scale=15))
+    ax.text(*lpos, label, color=color, ha=ha, va="center")
+
+
+def ground_and_normal(ax, s, L=1.25):
+    """Ground line through the origin at slope angle s, its unit tangent t and unit normal n."""
+    sr = np.radians(s)
+    t, n = np.array([np.cos(sr), np.sin(sr)]), np.array([-np.sin(sr), np.cos(sr)])
+    ax.add_patch(plt.Polygon([-L * t, L * t, (L * t[0], -1), (-L * t[0], -1)], color="#ecebe6", lw=0))
+    ax.plot(*np.array([-L * t, L * t]).T, color=INK2, lw=1.8)
+    ax.plot([-L, L], [0, 0], color=MUTED, lw=0.7, ls=":")
+    ax.plot([0, 0], [0, 1.05], color=MUTED, lw=0.7, ls=":")
+    vec(ax, n, BLUE, r"$\hat{n} = (-\sin s,\ \cos s)$", n + [0.02, 0.1])
+    return t, n
+
+
+def right_angle(ax, a, b, size=0.07):
+    a, b = np.asarray(a) * size, np.asarray(b) * size
+    ax.plot(*np.array([a, a + b, b]).T, color=INK2, lw=0.9)
+
+
+def finish(ax, path, ylim):
+    ax.set_aspect("equal"); ax.set_xlim(-1.25, 1.25); ax.set_ylim(*ylim); ax.axis("off")
+    ax.figure.savefig(path, dpi=150, bbox_inches="tight", pad_inches=0.03); plt.close(ax.figure)
+
+
+def fig_slope_angle():
+    s = S_DEG
+    with plt.rc_context(MATH):
+        fig, ax = plt.subplots(figsize=(4.6, 2.6))
+        t, n = ground_and_normal(ax, s)
+        vec(ax, t, ORANGE, r"$\hat{t} = (\cos s,\ \sin s)$", (0.3, 0.42), ha="left")
+        right_angle(ax, t, n)
+        dx = 1.12                                                    # rise-over-run triangle on the ground line
+        dh = dx * np.tan(np.radians(s))
+        ax.plot([dx, dx], [0, dh], color=INK, lw=1.1)
+        ax.text(dx / 2, -0.04, r"$\Delta x$", ha="center", va="top")
+        ax.text(dx + 0.03, dh / 2, r"$\Delta h$", ha="left", va="center")
+        arc(ax, 0.42, 0, s, INK, r"$s$", lr=0.53)
+        arc(ax, 0.42, 90, 90 + s, INK, r"$s$", lr=0.53)
+        ax.text(1.22, -0.22, r"$+x$", color=MUTED, ha="right", va="top", fontsize=10)
+        finish(ax, FIG / "14_relight_slope_angle.png", (-0.3, 1.2))
+
+
+def fig_incidence():
+    s, e = S_DEG, E_DEG
+    with plt.rc_context(MATH):
+        fig, ax = plt.subplots(figsize=(4.6, 2.6))
+        t, n = ground_and_normal(ax, s)
+        u = np.array([-np.cos(np.radians(e)), np.sin(np.radians(e))])
+        vec(ax, u, SUN, r"$\hat{u} = (-\cos e,\ \sin e)$", u + [0.0, 0.13])
+        right_angle(ax, -t, n)
+        arc(ax, 0.55, 180 - e, 180, SUN, r"$e$", lr=0.65)
+        arc(ax, 0.55, 180, 180 + s, INK2, r"$s$", lr=0.65)
+        arc(ax, 0.85, 180 - e, 180 + s, INK, r"$e+s$", lr=1.07)
+        arc(ax, 0.3, 90 + s, 180 - e, BLUE, r"$i$", lr=0.4)
+        ax.text(1.22, -0.22, r"$+x$", color=MUTED, ha="right", va="top", fontsize=10)
+        finish(ax, FIG / "15_relight_incidence.png", (-0.3, 1.2))
 
 
 # ---------------------------------------------------------------- pairs
@@ -249,8 +325,10 @@ def real_pairs(pairs):
 if __name__ == "__main__":
     only = set(sys.argv[1:])                                        # e.g. "10 11" to redo just those figures
     want = lambda k: not only or k in only
-    pairs = find_pairs()
+    pairs = find_pairs() if want("10") or want("11") or want("13") else None
     if want("09"): fig_geometry(); print("09 done")
+    if want("14"): fig_slope_angle(); print("14 done")
+    if want("15"): fig_incidence(); print("15 done")
     if want("10"): fig_pipeline(pairs); print("10 done")
     if want("11"): fig_fixes(pairs); print("11 done")
     if want("12"): synthetic(); print("12 done")
