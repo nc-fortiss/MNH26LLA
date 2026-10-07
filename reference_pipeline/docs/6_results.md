@@ -10,6 +10,7 @@
 - Equal best on the real, test-like validation sets (val rotated 0.921, val low-sun rotated 0.915).
 - Most robust under simulated low sun (0.916 / 0.917; only the "big" models with low-sun augmentation get there).
 - Fits the AKD1000 in one hardware pass: 18 NPs minimal, 66 in the default map mode.
+- **Verified on the real chip** (2026-10-07): AUC 0.9400 on plain val, outputs identical to the simulator, ~96 fps.
 - Backup: `runs/big_lowsun` (same model, low-sun shading instead of relighting), practically equal.
 
 ## 2. How to read the columns
@@ -90,19 +91,27 @@ Raw logs in `runs/hardware/`, session list and how to run: [7_hardware_jetson.md
 | `rot_lowsun315` | 69 + HRC | 0.9263 | identical | 170–186 fps |
 | `rot_ctx2` | 78 + HRC | 0.9354 | identical | 154–167 fps |
 | `rot_big` | 65 + HRC | 0.9380 | identical | 111 fps |
-| `big_relight`, `big_lowsun` | 65 + HRC (same architecture as `rot_big`) | *next session* | | |
+| **`big_relight`** (candidate) | 65 + HRC | **0.9400** | identical | 96 fps |
+| `big_lowsun` (backup) | 65 + HRC | 0.9388 | identical | 93 fps |
 
-**Power** (only measured for `rot_big`; the shorter runs of the small models report none):
-1.31 W average during inference, **11.8 mJ per frame** (full val run; the 64-crop run gave 1.29 W,
-12.4 mJ/frame). Per BrainChip's documentation the reported power **includes the board's idle
-("floor") power**, so the chip's own share is lower. Quote it as "board power during inference".
+**Power** (the board reports it only for some runs; never for the small models so far):
+
+| run | board power during inference | energy per frame |
+|---|---|---|
+| `rot_big`, full val | 1.31 W | 11.8 mJ |
+| `rot_big`, 64 crops | 1.29 W | 12.4 mJ |
+| `big_relight`, 64 crops | 1.30 W | 12.4 mJ |
+
+Per BrainChip's documentation the reported power **includes the board's idle ("floor") power**, so
+the chip's own share is lower. Quote it as "board power during inference", about 1.3 W for the
+188k model.
 
 - The chip's outputs equal the simulator's **exactly** for every model run, in both sessions, so all
   simulator AUCs above are valid hardware results. Repeating the 2026-10-06 models on 2026-10-07
   gave identical AUCs.
 - Throughput is end-to-end as seen by the Jetson (including the data transfer to the board) and
   varies by ~10 % between sessions.
-- Bigger model, lower throughput: 14k → 50k → 188k parameters gives roughly 175 → 160 → 111 fps.
+- Bigger model, lower throughput: 14k → 50k → 188k parameters gives roughly 175 → 160 → 95–111 fps.
 
 ## Where the method-level evidence lives
 - Augmentation concepts and Ahmed's datasets: [4_augmentation.md](4_augmentation.md)

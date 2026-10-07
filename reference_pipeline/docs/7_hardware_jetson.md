@@ -2,7 +2,7 @@
 
 > **Answers:** how to run a model on the physical Akida board from your own laptop, keep the Jetson's code up to date, get the results back, and fix the chip when it hangs.
 > **Read if:** you want to run something on the chip. Measured numbers are in [6_results.md](6_results.md), section 5 (and only there).
-> **Status:** 2026-10-07. Every step tested over SSH: chip-hang fix, git loop, `nohup` runs, logs copied back. All models run so far give chip = simulator exactly.
+> **Status:** 2026-10-07. Every step tested over SSH: chip-hang fix, git loop, `nohup` runs, logs copied back. All 7 models run so far, including the submission candidate, give chip = simulator exactly.
 
 The board is connected to an NVIDIA Jetson AGX Orin (ARM, `aarch64`). The Jetson's system Python is
 3.9, too old for `akida` 2.19.3, so we use our own Python 3.11 environment in the home directory;
@@ -206,6 +206,6 @@ rm -rf ~/akida-venv ~/.local/share/uv ~/.local/bin/uv ~/.local/bin/uvx ~/obhHack
 | 2026-10-07 | chip hung, driver reloaded; smoke test | `2026-10-07_rerun_smoke.txt` |
 | 2026-10-07 | rerun of the four small models: same scores as the day before | `2026-10-07_rerun_4models.txt` |
 | 2026-10-07 | `rot_big` with 64 crops, then the full val set: runs fine | `2026-10-07_rot_big_n64.txt`, `2026-10-07_rot_big_full.txt` |
-| *next* | `big_relight`, `big_lowsun` (the submission candidates) | |
+| 2026-10-07 | `big_relight` with 64 crops, then `big_relight` + `big_lowsun` on the full val set (run by Claude over SSH; the Jetson's clone already had both models): both identical to the simulator | `2026-10-07_big_relight_n64.txt`, `2026-10-07_big_models_full.txt` |
 
 Results of all sessions: [6_results.md](6_results.md), section 5.

@@ -12,7 +12,7 @@ in 4-bit integer arithmetic.
 |---|---|
 | **Submission candidate** | `reference_pipeline/runs/big_relight`: 188k parameters, rotation + physics relighting |
 | **Score (AUC, test-like validation)** | 0.921 on rotated val, 0.915 on low-sun rotated val ([all results](reference_pipeline/docs/6_results.md)) |
-| **On the chip** | fits the AKD1000 in one pass (18 NPs minimal / 66 default); chip output = simulator, bit for bit |
+| **On the chip** | runs on the real AKD1000: AUC 0.9400 on plain val, output = simulator bit for bit, ~96 fps, ~1.3 W board power |
 | **Key idea** | prepare for the test's low sun and random camera roll with physics-based augmentation, randomized instead of imitating the simulator |
 
 ## Map
