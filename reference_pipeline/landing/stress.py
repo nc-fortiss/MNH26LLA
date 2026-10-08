@@ -12,6 +12,8 @@ detector has to generalize over, without assuming any particular operating condi
                 for E in SWEEP: a Monte Carlo sweep over lighting, from grazing light to high sun
   val_rot_crop  the older rotated set (each crop rotated on its own: black corners, those cells
                 masked). Informational only: it measures how much a model depends on black corners.
+  albedo_blobs  rotated val times a synthetic albedo pattern, and albedo_real: times real lunar
+  albedo_real   albedo patches (Clementine 750 nm); built by precompute_albedo.py, used if present.
 
 Rotated sets are cut from inside the rotated 512x512 frame (precompute_frames.py --val, Ahmed's
 frame-based method): no black corners, like a real camera image, so models trained with either
@@ -94,6 +96,9 @@ def build(val: dict, seed: int = 0) -> dict:
     for e in SWEEP:
         sets[f"relit_e{e}"] = (lambda e=e: _frame_set(f"relit_e{e}"))
     sets["val_rot_crop"] = lambda: _rotated(val["x"], val, seed, "rot")
+    for name in ("albedo_blobs", "albedo_real"):                    # precompute_albedo.py, if built
+        if (FRAME_DIR / f"{name}.npy").exists():
+            sets[name] = (lambda name=name: _frame_set(name))
     return sets
 
 

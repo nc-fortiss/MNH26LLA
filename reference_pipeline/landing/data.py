@@ -133,18 +133,52 @@ def low_sun(x, e1_deg, e2_deg, window: int = 31):
     return tf.cast(tf.round(out), tf.uint8)
 
 
-AUGMENTS = {"flip_rot90", "rot", "lowsun", "relight"}
+def albedo_field(sigma_max: float = 0.35):
+    """Random albedo multiplier (256, 256, 1) for the albedo augmentation: exp(sigma * G).
+
+    G is a random log-albedo pattern with unit spread, a mix of
+      - fractal patches: noise on 4- to 64-cell grids, smoothly upsampled, with amplitudes falling
+        off with spatial frequency (random slope), like the mottling of real albedo maps;
+      - a sharp-edged unit boundary: tanh of a coarse field, like a mare/highland contact.
+    sigma ~ U(0, sigma_max): sigma_max = 0.35 reaches a factor of ~2 between bright and dark
+    ground within a crop (mare vs highland). Physics: brightness = albedo x shading, so the
+    terrain, and therefore the labels, don't change."""
+    beta = tf.random.uniform([], 0.5, 1.5)
+    g = tf.zeros((256, 256, 1))
+    for n in (4, 8, 16, 32, 64):
+        octave = tf.image.resize(tf.random.normal((1, n, n, 1)), (256, 256), "bicubic")[0]
+        g += octave * tf.pow(n / 4.0, -beta)
+    g = (g - tf.reduce_mean(g)) / (tf.math.reduce_std(g) + 1e-6)
+    edge = tf.tanh(6.0 * tf.image.resize(tf.random.normal((1, 3, 3, 1)), (256, 256), "bicubic")[0])
+    w = tf.random.uniform([])
+    g = (1 - w) * g + w * edge
+    g = (g - tf.reduce_mean(g)) / (tf.math.reduce_std(g) + 1e-6)
+    return tf.exp(tf.random.uniform([], 0.0, sigma_max) * g)
 
 
-def _augment_fn(modes: set, lowsun_p: float, sun_range=(2.0, 40.0)):
+def apply_albedo(x, field):
+    """Multiply a uint8 crop by an albedo field and redo the per-crop p99 normalisation.
+    (Approximation: the field multiplies the already normalised crop; pixels clipped at 255
+    before stay at their clipped value times the field.)"""
+    f = tf.cast(x, tf.float32) * field
+    p99 = tf.reduce_min(tf.math.top_k(tf.reshape(f, [-1]), k=656).values)  # 1 % of 65,536 px
+    return tf.cast(tf.round(tf.clip_by_value(f / tf.maximum(p99, 1e-3), 0.0, 1.0) * 255.0), tf.uint8)
+
+
+AUGMENTS = {"flip_rot90", "rot", "lowsun", "relight", "albedo"}
+
+
+def _augment_fn(modes: set, lowsun_p: float, sun_range=(2.0, 40.0), albedo_p: float = 0.5, albedo_sigma: float = 0.35):
     """sun_range: target sun elevations, drawn uniformly, lower or higher than the crop's own sun.
     General lighting randomization: grazing light to fairly high sun, beyond both ends of the
-    training data (10-30 deg)."""
+    training data (10-30 deg). Albedo comes after the lighting (brightness = albedo x shading)."""
     def fn(x, t, sun):
         if "lowsun" in modes:                                       # photometric first, then geometry
             e2 = tf.random.uniform([], *sun_range)
             apply = (tf.random.uniform([]) < lowsun_p) & (tf.abs(sun - e2) > 0.5)
             x = tf.cond(apply, lambda: low_sun(x, sun, e2), lambda: x)
+        if "albedo" in modes:
+            x = tf.cond(tf.random.uniform([]) < albedo_p, lambda: apply_albedo(x, albedo_field(albedo_sigma)), lambda: x)
         if "rot" in modes:                                          # any angle = any roll / sun azimuth
             x, t = _random_flip(x, t)
             x, t = rotate(x, t, tf.random.uniform([], 0.0, 2 * math.pi))
@@ -205,8 +239,8 @@ def _disk_source(split_data: dict):
 
 def make_dataset(split_data: dict, batch_size: int, shuffle: bool, augment: str = "none", seed: int = 0,
                  lowsun_p: float = 0.5, relit: dict | None = None, relight_p: float = 0.5,
-                 sun_range: tuple = (2.0, 40.0)):
-    """augment: "none" or a '+'-joined combination of flip_rot90 / rot / lowsun / relight,
+                 sun_range: tuple = (2.0, 40.0), albedo_p: float = 0.5, albedo_sigma: float = 0.35):
+    """augment: "none" or a '+'-joined combination of flip_rot90 / rot / lowsun / relight / albedo,
     e.g. "rot+relight" (relight needs `relit` from load_relit)."""
     modes = set() if augment == "none" else set(augment.split("+"))
     if not modes <= AUGMENTS:
@@ -226,7 +260,8 @@ def make_dataset(split_data: dict, batch_size: int, shuffle: bool, augment: str 
     if pick is not None:
         ds = ds.map(pick, num_parallel_calls=tf.data.AUTOTUNE)
     if modes - {"relight"}:
-        ds = ds.map(_augment_fn(modes - {"relight"}, lowsun_p, sun_range), num_parallel_calls=tf.data.AUTOTUNE)
+        ds = ds.map(_augment_fn(modes - {"relight"}, lowsun_p, sun_range, albedo_p, albedo_sigma),
+                    num_parallel_calls=tf.data.AUTOTUNE)
     else:
         ds = ds.map(lambda x, t, sun: (x, t))
     return ds.batch(batch_size).prefetch(tf.data.AUTOTUNE)

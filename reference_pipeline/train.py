@@ -50,9 +50,11 @@ def parse_args() -> Config:
     p.add_argument("--epochs", type=int, default=c.epochs)
     p.add_argument("--batch-size", type=int, default=c.batch_size)
     p.add_argument("--lr", type=float, default=c.lr)
-    p.add_argument("--augment", default=c.augment, help="none | flip_rot90 | rot | lowsun, combine with +")
+    p.add_argument("--augment", default=c.augment, help="none | flip_rot90 | rot | lowsun | relight | albedo, combine with +")
     p.add_argument("--lowsun-p", type=float, default=c.lowsun_p)
     p.add_argument("--relight-p", type=float, default=c.relight_p)
+    p.add_argument("--albedo-p", type=float, default=c.albedo_p)
+    p.add_argument("--albedo-sigma", type=float, default=c.albedo_sigma)
     p.add_argument("--sun-range", type=float, nargs=2, default=list(c.sun_range),
                    help="target sun elevations (deg) for the lowsun shading augmentation")
     p.add_argument("--train-cache", default=c.train_cache,
@@ -102,7 +104,7 @@ def main():
     relit = data.load_relit("train", limit[0]) if "relight" in cfg.augment else None
     train_ds = data.make_dataset(train, cfg.batch_size, shuffle=True, augment=cfg.augment, seed=cfg.seed,
                                  lowsun_p=cfg.lowsun_p, relit=relit, relight_p=cfg.relight_p,
-                                 sun_range=cfg.sun_range)
+                                 sun_range=cfg.sun_range, albedo_p=cfg.albedo_p, albedo_sigma=cfg.albedo_sigma)
     spe = cfg.epoch_crops // cfg.batch_size if cfg.epoch_crops else None
     if spe:
         train_ds = train_ds.repeat()                                # epochs of epoch_crops, reshuffled each pass

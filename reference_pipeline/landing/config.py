@@ -29,10 +29,12 @@ class Config:
     epochs: int = 40
     batch_size: int = 32
     lr: float = 2e-3
-    augment: str = "rot"                    # "none" or "+"-combination of flip_rot90 / rot / lowsun / relight
+    augment: str = "rot"                    # "none" or "+"-combination of flip_rot90 / rot / lowsun / relight / albedo
     lowsun_p: float = 0.5                   # share of crops given sun shading (when "lowsun" is on)
     sun_range: tuple = (2.0, 40.0)          # target sun elevations for lighting augmentation, both directions
     relight_p: float = 0.5                  # share of crops replaced by a relit copy (when "relight" is on)
+    albedo_p: float = 0.5                   # share of crops multiplied by a random albedo field (when "albedo" is on)
+    albedo_sigma: float = 0.35              # max spread of log-albedo; 0.35 ~ factor 2 bright/dark (mare vs highland)
     train_cache: str = ""                   # folder with train/{x,y,valid}.npy of a prepared dataset (e.g. Ahmed's
                                             # rotation sets); "" = CACHE_DIR. Val is always CACHE_DIR's.
     epoch_crops: int = 0                    # crops per epoch; 0 = the whole training set. Set it to 5972 (the

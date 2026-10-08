@@ -2,7 +2,7 @@
 
 > **Answers:** which augmentations we use, in which order they build on each other, what each step fixes and what it leaves open, and how ours and Ahmed's relate.
 > **Read if:** you train models, or need the story of our approach for the pitch. Measured effects: [6_results.md](6_results.md) (same step numbers). The relighting method in depth: [5_relighting.md](5_relighting.md).
-> **Status:** 2026-10-08. Steps 0–3 implemented and trained; step 4 (albedo) proposed.
+> **Status:** 2026-10-08. Steps 0–3 implemented and trained; step 4 (albedo) implemented, training queued on the GPU server.
 
 **Goal.** The training data covers a narrow slice of conditions: sun 10–30° above the horizon,
 always from east or west, one camera heading. A lander meets far more: sun from grazing to high,
@@ -30,7 +30,7 @@ methods). Bottom: sun elevation 27° → 4° (step 2, both lighting engines) and
 | 1 | **rotation**: 90° steps → any angle (ours, online) → any angle cut from the frame (Ahmed's) | any camera heading and sun direction | sun elevation; ours leaves black corners |
 | 2 | **sun elevation 2–40°**: sun shading, or physics relighting | contrast and self-shadow at any sun; relighting also long cast shadows | relit crops still rotated on their own (corners) |
 | 3 | **both on whole frames**: physics relighting, then Ahmed's frame-based rotation | physical shadows in any direction, no corners, careful labels | brightness changes that are not relief (albedo) |
-| 4 | *proposed:* **albedo randomization** | dark or bright ground that is not a slope or shadow | – |
+| 4 | **albedo randomization** (training queued) | dark or bright ground that is not a slope or shadow | – |
 
 Model size is not an augmentation; its effect is reported separately in [6_results.md](6_results.md).
 
@@ -144,7 +144,7 @@ mirrors and labels of Ahmed's `base_soft75`; each frame version is relit with pr
 (checked: maximum difference 0), so "step 3 vs Ahmed's rotation alone" measures the relighting and
 nothing else.
 
-## Step 4 (proposed) · Albedo randomization
+## Step 4 · Albedo randomization (`albedo`)
 
 Every engine above assumes that brightness changes come from **relief**. The dataset was rendered
 over an elevation model with no albedo map mentioned, so it most likely has uniform albedo. The
@@ -152,15 +152,26 @@ real Moon doesn't: maria are about half as bright as highlands, and fresh crater
 and sometimes dark halos. A model trained only on topographic shading may read a dark patch as a
 shadow (false hazard) and a bright ray as a sun-facing slope.
 
-- **Method:** image = albedo × shading, so multiply each (re-lit) frame by a random smooth albedo
-  field with the fine-to-coarse statistics of real albedo maps, from no contrast up to a
-  mare/highland-like factor of ~2. Labels don't change (albedo is not terrain). It comes *after*
-  relighting, which assumes uniform albedo.
-- **Test:** an albedo test set made from the same random generator would flatter the model. An
-  independent test would multiply val by patches of a **real** lunar albedo map (LROC WAC normal
-  albedo, ~100 m/px).
+- **Method** (`landing.data.albedo_field`, `--augment ...+albedo`): image = albedo × shading, so
+  half of the crops are multiplied by a random albedo field and re-normalized. The field mixes
+  fractal mottling (noise on 4- to 64-cell grids, amplitude falling with spatial frequency) with
+  one sharp-edged boundary (a mare/highland contact); its strength is random, up to a
+  bright/dark factor of ~2 (log-albedo spread ≤ 0.35). Labels don't change (albedo is not
+  terrain). It comes *after* the lighting step, which assumes uniform albedo, and before the
+  rotation.
+- **Tests** (`precompute_albedo.py`, scored by `landing/stress.py`), both on the corner-free
+  rotated val:
+  - `albedo_blobs`: our own synthetic albedo, but from a **different** generator (3–12
+    sharp-edged elliptical dark/bright patches), so the test doesn't simply reward the training
+    generator;
+  - `albedo_real`: real lunar albedo, patches of the **Clementine UVVIS 750 nm global mosaic**
+    (USGS, 118 m/px, photometrically normalized; some residual shading remains), one ~15 km window
+    per crop, the same footprint as our crops.
+- **Runs:** step 2 + albedo (`big_relight_gen_albedo`) and step 3 + albedo
+  (`big_rotframe_relight_albedo`), `setup/server_queue_albedo.sh`. Every other model is scored on
+  the albedo sets too, as the baseline.
 - **Expectation:** on the current val (no albedo) it can at best show that it costs nothing; its
-  value is robustness to real terrain.
+  value shows on the albedo sets.
 
 ---
 
@@ -175,6 +186,7 @@ shadow (false hazard) and a bright ray as a sun-facing slope.
 | 2, shading | `python train.py --augment rot+lowsun` | |
 | 2, relighting | `python train.py --augment rot+relight` | `precompute_relit.py` |
 | 3 | `python train.py --augment none --train-cache ~/.cache/landing/rotation/combined/base_soft75_relit --epoch-crops 5972` | Ahmed's `base_soft75`, then `precompute_frames.py --train` |
+| 4 | add `+albedo` to any of the above (`--augment albedo` for step 3) | for the tests: `precompute_albedo.py --clementine <tif>` |
 
 The big model adds `--stem-filters 32 --widths 64 128 256 --extra-blocks 256 256`. The exact
 commands of every reported run are in `setup/queue_*.sh` (`server_queue_compare.sh` on the GPU

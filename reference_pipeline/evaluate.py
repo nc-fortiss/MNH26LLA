@@ -5,6 +5,7 @@ rotated val, and val re-lit across a sweep of sun elevations with two independen
     python evaluate.py --reference                     # + the organizers' 9 reference models (baselines)
     python evaluate.py --all                           # every v1 run, every v2 run, the reference models
     python evaluate.py --all --split test --out runs/test_eval.json     # the same models on another split
+    python evaluate.py --all --sets 'albedo.*'         # only some val sets (regex); other scores are kept
 
 Results are merged into --out (default runs/robustness_eval.json). Select models by robustness
 (rotated val, and the mean / worst case over the lighting sweep), not by plain val.
@@ -17,6 +18,7 @@ the same code, data and simulator.
 import argparse
 import json
 import os
+import re
 from pathlib import Path
 
 os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "2")
@@ -58,6 +60,7 @@ def main():
     p.add_argument("--all", action="store_true", help="every v1 run, every v2 run and the reference arms")
     p.add_argument("--split", default="val", help="val (+ robustness sets) or any other prepared split, e.g. test")
     p.add_argument("--out", default=str(RUNS_DIR / "robustness_eval.json"))
+    p.add_argument("--sets", default=None, help="regex: score only the val sets whose names match")
     a = p.parse_args()
 
     fbzs = collect(a)
@@ -65,12 +68,14 @@ def main():
     split = data.load(a.split)
     if a.split == "val":
         sets = stress.build(split)
+        if a.sets:
+            sets = {k: v for k, v in sets.items() if re.fullmatch(a.sets, k)}
         print("sets:", ", ".join(sets))
     out = Path(a.out)
     rows = json.loads(out.read_text()) if out.exists() else {}
     for name, fbz in fbzs.items():
         if a.split == "val":
-            rows[name] = stress.evaluate_fbz(fbz, sets, sun=split["sun"])
+            rows[name] = {**rows.get(name, {}), **stress.evaluate_fbz(fbz, sets, sun=split["sun"])}
         else:
             logits = akida_tools.akida_predict(fbz, split["x"])
             (RUNS_DIR / f"{a.split}_logits").mkdir(exist_ok=True)
@@ -84,7 +89,7 @@ def main():
         print(name, {k: round(v["auc"], 4) for k, v in rows[name].items() if isinstance(v, dict)})
         out.write_text(json.dumps(rows, indent=2))                  # save after each model
     if a.split == "val":
-        stress.print_table({k: rows[k] for k in fbzs})
+        stress.print_table({k: rows[k] for k in fbzs}, columns=list(stress.SUMMARY) + [k for k in sets if k.startswith("albedo")])
 
 
 if __name__ == "__main__":

@@ -41,6 +41,7 @@ KEY = [("big_noaug", "step 0 · no augmentation"), ("rot_big", "step 1 · rotati
        ("big_rotframe_relight", "step 3 · relit frames + frame rotation")]
 
 ev = json.loads((ROOT / "runs" / "robustness_eval.json").read_text())
+OWN["relit"] |= {k for k in ev if k.startswith("v2_")}               # all v2 runs: --augment rot+relight
 
 
 def cell(run, key, sim=None):
@@ -89,6 +90,41 @@ for run in SEEDED:
         s = f"{mean:.3f} ± {sd:.3f} ({min(v):.3f})"
         cells.append(f"*{s}*" if own else s)
     print(f"| `{run}` | " + " | ".join(cells) + " |")
+
+print("\nall model families on the same evaluation (v1 steps, Akida v2 models, organizers' reference arms):\n")
+V2_RUNS = ROOT.parent / "akida_v2" / "runs"
+FAMILY = [(r, "v1") for r in ("big_noaug", "rot_big", "big_rotframe", "big_relight_gen", "big_rotframe_relight")]
+FAMILY += [(r, "v2") for r in sorted(k for k in ev if k.startswith("v2_"))]
+FAMILY += [(r, "reference") for r in sorted(k for k in ev if k.startswith("ref_"))]
+print("| model | family | params | bits (w/a) | plain val | val rotated | shading mean / worst | relit mean / worst |")
+print("|---|---|---|---|---|---|---|---|")
+for run, fam in FAMILY:
+    params, bits = "–", "4/4"
+    res = (ROOT / "runs" / run / "results.json") if fam == "v1" else (V2_RUNS / run / "results.json")
+    if fam != "reference" and res.exists():
+        params = f"{json.loads(res.read_text())['params'] / 1000:.0f}k"
+    if fam == "v2":
+        c = json.loads((V2_RUNS / run / "config.json").read_text())
+        bits = f"{c['weight_bits']}/{c['activation_bits']}"
+    name = f"**`{run}`**" if run == CANDIDATE else f"`{run}`"
+    print(f"| {name} | {fam} | {params} | {bits} | {cell(run, 'val')} | {cell(run, 'val_rot')} | "
+          f"{cell(run, 'shade_mean', 'shade')} / {cell(run, 'shade_worst', 'shade')} | "
+          f"{cell(run, 'relit_mean', 'relit')} / {cell(run, 'relit_worst', 'relit')} |")
+
+mission = ROOT / "runs" / "mission_val.json"
+if mission.exists():
+    ms = json.loads(mission.read_text())
+    print("\nmission metrics (threshold fixed on plain val for 1 % false positives, then kept):\n")
+    print("| model | rec. @ 1 % FP | rec. @ 0.1 % FP | partial AUC ≤ 1 % FP | best site safe | wrong site | divert "
+          "| rotated: FP rate at the threshold | rotated: best site safe | rotated: wrong site |")
+    print("|---|---|---|---|---|---|---|---|---|---|")
+    for run, _ in FAMILY:
+        if run not in ms:
+            continue
+        v, r = ms[run]["val"], ms[run]["val_rot"]
+        name = f"**`{run}`**" if run == CANDIDATE else f"`{run}`"
+        print(f"| {name} | {v['rec_at_1fpr']:.3f} | {v['rec_at_01fpr']:.3f} | {v['pauc_1fpr']:.3f} | {v['best_site_safe']:.1%} | "
+              f"{v['wrong_site']:.1%} | {v['divert']:.1%} | {r['fpr_at_thr']:.1%} | {r['best_site_safe']:.1%} | {r['wrong_site']:.1%} |")
 
 print("\nblack-corner check: rotated val cut from the frame vs each crop rotated on its own:\n")
 print("| run | cut from the frame (no corners) | crop rotated alone (black corners) |")
