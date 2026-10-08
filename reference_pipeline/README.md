@@ -66,7 +66,7 @@ the kernel **Python (akida-gpu)**.
 python train.py --quick                                          # 2-minute smoke test of every stage
 python train.py --run-name my_run                                # default: 14k model, rotation
 python train.py --run-name big_relight --stem-filters 32 --widths 64 128 256 \
-                --extra-blocks 256 256 --augment rot+relight      # the submission candidate's recipe
+                --extra-blocks 256 256 --augment rot+relight      # the recommended model's recipe
 python evaluate.py runs/my_run runs/big_relight                  # compare robustness
 python check_deploy.py runs/my_run                               # ready for the chip?
 python train.py -h                                               # all options
