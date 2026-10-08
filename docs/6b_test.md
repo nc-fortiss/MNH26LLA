@@ -30,8 +30,8 @@ where they exist (whiskers: seed range). Lines: the best v2 and the best referen
 | step | run | test AUC (3 seeds) | test recall @ 1 % FP |
 |---|---|---|---|
 | 0 | `big_noaug` | 0.854 | 0.189 |
-| 1 | `rot_big` (rotation, ours) | 0.896 (0.894–0.897) | 0.240 |
-| 1 | `big_rotframe` (rotation cut from the frame, Ahmed's) | 0.907 (0.903–0.909) | 0.259 |
+| 1 | `rot_big` (crop rotation) | 0.896 (0.894–0.897) | 0.240 |
+| 1 | `big_rotframe` (frame rotation) | 0.907 (0.903–0.909) | 0.259 |
 | 2 | **`big_relight_gen`** (+ physics relighting) | 0.901 (0.900–0.903) | 0.244 |
 | 3 | `big_rotframe_relight` (relit frames + frame rotation) | **0.911 (0.909–0.913)** | **0.277** |
 | 4 | `big_relight_gen_albedo` / `big_rotframe_relight_albedo` | 0.898 / 0.909 | 0.246 / 0.270 |

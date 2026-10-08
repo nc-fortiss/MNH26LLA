@@ -149,7 +149,7 @@ lighting robustness, not depth recovery.
 
 | sensor | measures | from orbit (~19 km) | during descent | needs sun | event / spiking native |
 |---|---|---|---|---|---|
-| **frame camera** (ours) | radiance → relief via shading and motion | **yes**: 58 m per pixel, stereo along the track, photometric stereo across passes | yes, resolution improves as it descends | yes | no |
+| **frame camera** (this project) | radiance → relief via shading and motion | **yes**: 58 m per pixel, stereo along the track, photometric stereo across passes | yes, resolution improves as it descends | yes | no |
 | **event camera** | log-radiance changes | HDR and sparsity; speed unused | **yes**: time to contact, divergence | yes | **yes** |
 | **laser altimeter** (LOLA-type) | range along a few beams | direct height, but sparse profiles (LOLA: 5 spots, ~57 m apart along track, km-wide gaps across) | altimetry, velocity (Doppler lidar) | **no** | no |
 | **imaging / flash lidar** | range image | no (power ∝ range² to range⁴) | **yes**, from ~1 km (ALHAT) to ~100 m (Chang'e-3) | **no** | no |

@@ -14,8 +14,8 @@ the chip for v1).
 | model | step | plain val | val rotated | worst lighting | real albedo | **hidden test AUC** | test recall @ 1 % FP |
 |---|---|---|---|---|---|---|---|
 | `big_noaug` | 0 · no augmentation | 0.941 | 0.931 | 0.599 | 0.920 | 0.854 | 0.189 |
-| `rot_big` | 1 · rotation (ours) | 0.938 | 0.967 | 0.785 | 0.961 | 0.894 | 0.242 |
-| `big_rotframe` | 1 · rotation cut from the frame (Ahmed's) | 0.945 | 0.966 | 0.800 | 0.959 | 0.909 | 0.260 |
+| `rot_big` | 1 · crop rotation | 0.938 | 0.967 | 0.785 | 0.961 | 0.894 | 0.242 |
+| `big_rotframe` | 1 · frame rotation | 0.945 | 0.966 | 0.800 | 0.959 | 0.909 | 0.260 |
 | **`big_relight_gen`** | 2 · + physics relighting (**recommended before the test**) | 0.940 | **0.968** | **0.955** | 0.961 | 0.903 | 0.250 |
 | `big_rotframe_relight` | 3 · relit frames + frame rotation | 0.945 | 0.966 | 0.950 | 0.958 | **0.911** | 0.272 |
 | `big_relight_gen_albedo` | 4 · step 2 + albedo | 0.939 | 0.967 | 0.951 | **0.964** | 0.898 | 0.246 |

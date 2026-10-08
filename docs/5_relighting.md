@@ -441,7 +441,7 @@ relighting is *kept* is decided by the model alone, in the robustness evaluation
   - *step 2* (`precompute_relit.py`): 2 relit copies per training frame at random
     $e_2 \in [2°, 40°]$, split into crops, mixed into training with probability 0.5, then each
     crop is rotated on its own;
-  - *step 3* (`precompute_frames.py --train`): each of Ahmed's 6 frame versions is relit with
+  - *step 3* (`precompute_frames.py --train`): each of the 6 frame versions of the frame-rotation dataset is relit with
     probability 0.5 *before* the rotated crop is cut from the frame, so the shadows turn with the
     terrain and there are no black corners.
 - **Randomize, don't fit** the photometric parameters (design principle; `RelightRanges`).
@@ -494,7 +494,7 @@ section 1).
 | [`landing/relight.py`](../pipeline/landing/relight.py) | frames, canonicalization, forward model, inversion, relighting |
 | [`landing/relight_eval.py`](../pipeline/landing/relight_eval.py) | pair finding, alignment, pair metrics |
 | [`precompute_relit.py`](../pipeline/precompute_relit.py) | randomized relit copies of every frame (step 2) and the val lighting sweep |
-| [`precompute_frames.py`](../pipeline/precompute_frames.py) | relit whole frames → Ahmed's frame-based rotation (step 3), and the corner-free evaluation sets |
+| [`precompute_frames.py`](../pipeline/precompute_frames.py) | relit whole frames → frame rotation (step 3), and the corner-free evaluation sets |
 | [`analysis/relight_synthetic_test.py`](../pipeline/analysis/relight_synthetic_test.py) | synthetic unit test |
 | [`analysis/relight_real_preview.py`](../pipeline/analysis/relight_real_preview.py) | figure 8 |
 | [`analysis/relight_calibrate_shadows.py`](../pipeline/analysis/relight_calibrate_shadows.py) | full parameter grid on shadow share |

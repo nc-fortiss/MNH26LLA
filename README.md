@@ -27,7 +27,7 @@ MNH26LLA/
 │   ├── setup/            environments (WSL, GPU server) and the scripts that started each run
 │   └── runs/             every experiment's results and model files (weights stay local)
 ├── akida_v2/         the Akida v2 variant, simulation only (own README and docs)
-├── preprocess/       Ahmed's offline rotation and relight datasets (own README)
+├── preprocess/       offline datasets: frame rotation and contrast relighting, by Ahmed (own README)
 └── Presentations/    the pitch
 ```
 
@@ -45,6 +45,6 @@ MNH26LLA/
 | think beyond single images (known orbit, event cameras, other sensors) | [docs/8_sequences_events_sensors.md](docs/8_sequences_events_sensors.md) |
 | see every document with a short description | [docs/README.md](docs/README.md) |
 | train or evaluate a model | [pipeline/README.md](pipeline/README.md) |
-| use Ahmed's rotation datasets | [preprocess/README.md](preprocess/README.md) |
+| build the frame-rotation datasets | [preprocess/README.md](preprocess/README.md) |
 
 The data (`release_v4`) is not in git; see [pipeline/README.md](pipeline/README.md), "Setup".

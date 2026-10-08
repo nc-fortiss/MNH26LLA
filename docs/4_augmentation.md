@@ -1,6 +1,6 @@
 # 4 · Augmentation: generalizing over camera heading and sun elevation, step by step
 
-> **Answers:** which augmentations we use, in which order they build on each other, what each step fixes and what it leaves open, and how ours and Ahmed's relate.
+> **Answers:** which augmentations we use, in which order they build on each other, what each step fixes and what it leaves open, and how the crop-wise and frame-based implementations relate.
 > **Read if:** you train models, or need the story of our approach for the pitch. Measured effects: [6a_validation.md](6a_validation.md) on val and [6b_test.md](6b_test.md) on the hidden test (same step numbers). The relighting method in depth: [5_relighting.md](5_relighting.md).
 > **Status:** 2026-10-08. Steps 0–3 implemented and trained; step 4 (albedo) implemented, training queued on the GPU server.
 
@@ -27,9 +27,9 @@ methods). Bottom: sun elevation 27° → 4° (step 2, both lighting engines) and
 | step | adds | fixes | still open |
 |---|---|---|---|
 | 0 | nothing | – (baseline) | shadows only ever run east–west; sun only 10–30° |
-| 1 | **rotation**: 90° steps → any angle (ours, online) → any angle cut from the frame (Ahmed's) | any camera heading and sun direction | sun elevation; ours leaves black corners |
+| 1 | **rotation**: 90° steps → crop rotation (any angle, online) → frame rotation (any angle, cut from the frame) | any camera heading and sun direction | sun elevation; crop rotation leaves black corners |
 | 2 | **sun elevation 2–40°**: sun shading, or physics relighting | contrast and self-shadow at any sun; relighting also long cast shadows | relit crops still rotated on their own (corners) |
-| 3 | **both on whole frames**: physics relighting, then Ahmed's frame-based rotation | physical shadows in any direction, no corners, careful labels | brightness changes that are not relief (albedo) |
+| 3 | **both on whole frames**: physics relighting, then frame rotation | physical shadows in any direction, no corners, careful labels | brightness changes that are not relief (albedo) |
 | 4 | **albedo randomization** (training queued) | dark or bright ground that is not a slope or shadow | – |
 
 Model size is not an augmentation; its effect is reported separately in [6a_validation.md](6a_validation.md) (appendix).
@@ -81,9 +81,10 @@ a random angle is therefore a physically exact image of the same terrain under a
 direction, and the label grid rotates with it. One augmentation covers both camera heading and sun
 azimuth (fact 4). It does *not* change shadow length or contrast: that is step 2.
 
-Three implementations, each fixing a shortcoming of the previous one:
+Three implementations, each fixing a shortcoming of the previous one. Frame rotation was developed
+by Ahmed (`preprocess/rotation/`, [README](../preprocess/rotation/README.md)):
 
-| | **90° steps + mirror** (`flip_rot90`) | **any angle, crop on its own** (`rot`, ours) | **any angle, cut from the frame** (Ahmed's) |
+| | **90° steps + mirror** (`flip_rot90`) | **crop rotation** (`rot`): any angle, crop rotated on its own | **frame rotation** (`rotframe`): any angle, cut from the rotated frame |
 |---|---|---|---|
 | code | `landing.data._flip_rot90` | `landing.data.rotate`, online | `preprocess/rotation/` (offline datasets), train with `--train-cache` |
 | angles | 4 (×2 mirrored) | new random angle every time a crop is drawn | fixed: 4 exact + 2 random angles per crop (6 versions) |
@@ -91,7 +92,7 @@ Three implementations, each fixing a shortcoming of the previous one:
 | labels at odd angles | exact | each new cell takes the label of the original cell under its centre; corner cells masked (~19 %) | a cell is kept only if ≥ 75 % of its area lies on original cells with one label (**soft75** rule; a strict 100 % rule exists too); the rest are masked (~18 %) |
 | limitation | only 4 shadow directions | the model sees black corners that a real camera never produces | fewer distinct angles; 6× the data on disk |
 
-**Fair comparison:** Ahmed's datasets are 6× larger, so we train on them with
+**Fair comparison:** the frame-rotation datasets are 6× larger, so we train on them with
 `--epoch-crops 5972`, i.e. the same number of training steps per epoch as the online methods, and
 evaluate on rotated sets that are also cut from the frame (no corners), so neither method is
 favoured by the test.
@@ -124,24 +125,24 @@ That way a model can't score well by learning one simulator's artefacts. Sun sha
 as the cheap baseline that physics relighting has to beat.
 
 In step 2, each crop is first re-lit (with probability 0.5), then rotated on its own (step 1,
-ours), so relit crops still have black corners.
+crop rotation), so relit crops still have black corners.
 
-Ahmed's `preprocess/relight/` is a third variant of the sun-shading idea: it stretches each
+A third variant of the sun-shading idea is `preprocess/relight/` (developed by Ahmed): it stretches each
 pixel's distance from the crop's *median* by *k* = cot *e₂* / cot *e₁* (capped at 4). Like sun
 shading, it has no cast shadows.
 
-## Step 3 · Both on whole frames: physics relighting, then frame-based rotation
+## Step 3 · Both on whole frames: physics relighting, then frame rotation
 
 Steps 1 and 2 each fix one variable, and both already work on whole 512×512 frames internally, so
-they combine naturally: **relight the whole frame, then cut rotated crops from it with Ahmed's
-method** ([`precompute_frames.py --train`](../pipeline/precompute_frames.py)). The result (figure 1, bottom
+they combine naturally: **relight the whole frame, then cut rotated crops from it with frame
+rotation** ([`precompute_frames.py --train`](../pipeline/precompute_frames.py)). The result (figure 1, bottom
 right) has physically placed cast shadows, in any direction, with no black corners and the
 careful soft75 labels.
 
 The dataset is built to isolate the relighting: it has **exactly** the rows, angles, positions,
-mirrors and labels of Ahmed's `base_soft75`; each frame version is relit with probability 0.5
-(new photometry and sun per version). Without relighting it reproduces his crops bit for bit
-(checked: maximum difference 0), so "step 3 vs Ahmed's rotation alone" measures the relighting and
+mirrors and labels of the frame-rotation dataset `base_soft75`; each frame version is relit with probability 0.5
+(new photometry and sun per version). Without relighting it reproduces those crops bit for bit
+(checked: maximum difference 0), so "step 3 vs frame rotation alone" measures the relighting and
 nothing else.
 
 ## Step 4 · Albedo randomization (`albedo`)
@@ -181,11 +182,11 @@ shadow (false hazard) and a bright ray as a sun-facing slope.
 |---|---|---|
 | 0 | `python train.py --augment none` | `prepare_data.py` |
 | 1, 90° | `python train.py --augment flip_rot90` | |
-| 1, ours | `python train.py --augment rot` | |
-| 1, Ahmed's | `python train.py --augment none --train-cache ~/.cache/landing/rotation/combined/base_soft75 --epoch-crops 5972` | `preprocess/rotation` builders ([README](../preprocess/README.md)) |
+| 1, crop rotation | `python train.py --augment rot` | |
+| 1, frame rotation | `python train.py --augment none --train-cache ~/.cache/landing/rotation/combined/base_soft75 --epoch-crops 5972` | `preprocess/rotation` builders ([README](../preprocess/README.md)) |
 | 2, shading | `python train.py --augment rot+lowsun` | |
 | 2, relighting | `python train.py --augment rot+relight` | `precompute_relit.py` |
-| 3 | `python train.py --augment none --train-cache ~/.cache/landing/rotation/combined/base_soft75_relit --epoch-crops 5972` | Ahmed's `base_soft75`, then `precompute_frames.py --train` |
+| 3 | `python train.py --augment none --train-cache ~/.cache/landing/rotation/combined/base_soft75_relit --epoch-crops 5972` | `base_soft75` (frame rotation), then `precompute_frames.py --train` |
 | 4 | add `+albedo` to any of the above (`--augment albedo` for step 3) | for the tests: `precompute_albedo.py --clementine <tif>` |
 
 The big model adds `--stem-filters 32 --widths 64 128 256 --extra-blocks 256 256`. The exact

@@ -24,7 +24,7 @@ pipeline/
 ├── prepare_data.py       step 1: build the uint8 data cache (once)
 ├── precompute_relit.py   step 1b (only for --augment ...+relight): randomized relit copies
 ├── precompute_frames.py  step 1c: corner-free rotated val sets for evaluate.py (--val), and relit
-│                         frames cut with Ahmed's frame-based rotation for training (--train)
+│                         frames cut with frame rotation for training (--train)
 ├── precompute_albedo.py  step 1d: albedo test sets (synthetic and real Clementine patches)
 ├── train.py              step 2: float → 4-bit quantization → QAT → Akida model, scored after every stage
 ├── evaluate.py           score models on plain val + the robustness evaluation
@@ -73,7 +73,7 @@ python train.py -h                                               # all options
 ```
 
 Augmentation keys (combine with `+`): `none`, `flip_rot90`, `rot`, `lowsun`, `relight`.
-Ahmed's offline rotation datasets ([`../preprocess/`](../preprocess/README.md)) train with `--augment none`.
+The offline frame-rotation datasets ([`../preprocess/`](../preprocess/README.md)) train with `--augment none`.
 
 **What `train.py` does:** trains the normal 32-bit model (**float**), rounds it to the chip's 4-bit
 integers (**ptq**), trains a few more epochs with rounding on (**qat**), converts it to an Akida

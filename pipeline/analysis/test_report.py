@@ -27,7 +27,7 @@ FIG = ROOT.parent / "docs" / "figures"
 CANDIDATE = "big_relight_gen"
 
 STEPS = [  # (run, label) for the big-model ladder
-    ("big_noaug", "0 · none"), ("rot_big", "1 · rotation (ours)"), ("big_rotframe", "1 · rotation (frame)"),
+    ("big_noaug", "0 · none"), ("rot_big", "1 · crop rotation"), ("big_rotframe", "1 · frame rotation"),
     ("big_relight_gen", "2 · + physics relighting"), ("big_rotframe_relight", "3 · relit frames + frame rot."),
     ("big_relight_gen_albedo", "4 · step 2 + albedo"), ("big_rotframe_relight_albedo", "4 · step 3 + albedo")]
 

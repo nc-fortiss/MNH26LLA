@@ -17,20 +17,20 @@ SWEEP = (2, 5, 10, 20, 30, 40)                       # = landing.stress.SWEEP (T
 RUNS = [  # step, run, training augmentation, sun range of its lighting augmentation
     ("0", "noaug", "none", "–"),
     ("1", "rot90", "90° rotations + mirror", "–"),
-    ("1", "rot", "rotation (ours)", "–"),
-    ("1", "rot_s1", "rotation (ours), 2nd seed", "–"),
+    ("1", "rot", "crop rotation", "–"),
+    ("1", "rot_s1", "crop rotation, 2nd seed", "–"),
     ("2", "rot_lowsun", "rotation + sun shading", "4–10°"),
     ("2", "rot_lowsun315", "rotation + sun shading", "3–15°"),
     ("2", "rot_relight", "rotation + physics relighting", "3–15°"),
     ("1", "rot_ctx2", "rotation, +2 context blocks (50k)", "–"),
     ("0", "big_noaug", "none", "–"),
-    ("1", "rot_big", "rotation (ours)", "–"),
-    ("1", "big_rotframe", "rotation cut from the frame (Ahmed's)", "–"),
+    ("1", "rot_big", "crop rotation", "–"),
+    ("1", "big_rotframe", "frame rotation", "–"),
     ("2", "big_lowsun", "rotation + sun shading", "3–15°"),
     ("2", "big_relight", "rotation + physics relighting", "3–15°"),
     ("2", "big_lowsun_gen", "rotation + sun shading", "**2–40°**"),
     ("2", "big_relight_gen", "rotation + physics relighting", "**2–40°**"),
-    ("3", "big_rotframe_relight", "physics relighting on frames, then frame rotation", "**2–40°**"),
+    ("3", "big_rotframe_relight", "relit frames + frame rotation", "**2–40°**"),
     ("4", "big_relight_gen_albedo", "step 2 + albedo randomization", "**2–40°**"),
     ("4", "big_rotframe_relight_albedo", "step 3 + albedo randomization", "**2–40°**"),
 ]
@@ -38,9 +38,9 @@ CANDIDATE = "big_relight_gen"
 OWN = {"shade": {"rot_lowsun", "rot_lowsun315", "big_lowsun", "big_lowsun_gen"},
        "relit": {"rot_relight", "big_relight", "big_relight_gen", "big_rotframe_relight",
                  "big_relight_gen_albedo", "big_rotframe_relight_albedo"}}
-KEY = [("big_noaug", "step 0 · no augmentation"), ("rot_big", "step 1 · rotation (ours)"),
-       ("big_rotframe", "step 1 · rotation from the frame (Ahmed's)"),
-       ("big_relight_gen", "step 2 · rotation + physics relighting"),
+KEY = [("big_noaug", "step 0 · no augmentation"), ("rot_big", "step 1 · crop rotation"),
+       ("big_rotframe", "step 1 · frame rotation"),
+       ("big_relight_gen", "step 2 · crop rotation + physics relighting"),
        ("big_rotframe_relight", "step 3 · relit frames + frame rotation")]
 
 ev = json.loads((ROOT / "runs" / "robustness_eval.json").read_text())

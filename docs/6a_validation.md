@@ -36,8 +36,8 @@ variables an optical hazard detector has to generalize over:
 | step | run | what it adds | plain val | val rotated | shading mean / worst | relit mean / worst | + synthetic albedo | + real albedo |
 |---|---|---|---|---|---|---|---|---|
 | 0 | `big_noaug` | nothing | 0.941 | 0.931 | 0.899 / 0.783 | 0.859 / **0.599** | 0.891 | 0.920 |
-| 1 | `rot_big` | rotation (ours) | 0.938 | 0.967 | 0.949 / 0.898 | 0.928 / 0.785 | 0.935 | 0.961 |
-| 1 | `big_rotframe` | rotation cut from the frame (Ahmed's) | **0.945** | 0.966 | 0.947 / 0.896 | 0.930 / 0.800 | 0.931 | 0.959 |
+| 1 | `rot_big` | crop rotation | 0.938 | 0.967 | 0.949 / 0.898 | 0.928 / 0.785 | 0.935 | 0.961 |
+| 1 | `big_rotframe` | frame rotation | **0.945** | 0.966 | 0.947 / 0.896 | 0.930 / 0.800 | 0.931 | 0.959 |
 | 2 | **`big_relight_gen`** | + physics relighting, sun 2–40° | 0.940 | **0.968** | **0.963 / 0.955** | *0.962 / 0.944* | 0.935 | 0.961 |
 | 3 | `big_rotframe_relight` | relit whole frames, then frame rotation | **0.945** | 0.966 | 0.960 / 0.950 | *0.959 / 0.940* | 0.933 | 0.958 |
 | 4 | `big_relight_gen_albedo` | step 2 + albedo randomization | 0.939 | 0.967 | 0.961 / 0.951 | *0.959 / 0.940* | **0.953** | **0.964** |
@@ -141,15 +141,15 @@ until 2026-10-08; the baseline of the comparison is `noaug` / `big_noaug`. "Big 
 |---|---|---|---|---|---|---|---|---|---|
 | 0 | `noaug` | none | – | 14k | 9 / 70 | 0.936 | 0.933 | 0.907 / 0.815 | 0.880 / 0.669 |
 | 1 | `rot90` | 90° rotations + mirror | – | 14k | 9 / 70 | 0.934 | 0.952 | 0.941 / 0.904 | 0.924 / 0.809 |
-| 1 | `rot` | rotation (ours) | – | 14k | 9 / 70 | 0.927 | 0.958 | 0.941 / 0.889 | 0.924 / 0.800 |
-| 1 | `rot_s1` | rotation (ours), 2nd seed | – | 14k | 9 / 70 | 0.926 | 0.958 | 0.940 / 0.892 | 0.932 / 0.850 |
+| 1 | `rot` | crop rotation | – | 14k | 9 / 70 | 0.927 | 0.958 | 0.941 / 0.889 | 0.924 / 0.800 |
+| 1 | `rot_s1` | crop rotation, 2nd seed | – | 14k | 9 / 70 | 0.926 | 0.958 | 0.940 / 0.892 | 0.932 / 0.850 |
 | 2 | `rot_lowsun` | rotation + sun shading | 4–10° | 14k | 9 / 70 | 0.925 | 0.958 | *0.950* / *0.928* | 0.939 / 0.882 |
 | 2 | `rot_lowsun315` | rotation + sun shading | 3–15° | 14k | 9 / 70 | 0.926 | 0.958 | *0.954* / *0.942* | 0.945 / 0.913 |
 | 2 | `rot_relight` | rotation + physics relighting | 3–15° | 14k | 9 / 70 | 0.927 | 0.958 | 0.953 / 0.945 | *0.950* / *0.931* |
 | 1 | `rot_ctx2` | rotation, +2 context blocks (50k) | – | 50k | 11 / 79 | 0.935 | 0.965 | 0.952 / 0.915 | 0.935 / 0.832 |
 | 0 | `big_noaug` | none | – | 188k | 18 / 66 | 0.941 | 0.931 | 0.899 / 0.783 | 0.859 / 0.599 |
-| 1 | `rot_big` | rotation (ours) | – | 188k | 18 / 66 | 0.938 | 0.967 | 0.949 / 0.898 | 0.928 / 0.785 |
-| 1 | `big_rotframe` | rotation cut from the frame (Ahmed's) | – | 188k | 18 / 66 | 0.945 | 0.966 | 0.947 / 0.896 | 0.930 / 0.800 |
+| 1 | `rot_big` | crop rotation | – | 188k | 18 / 66 | 0.938 | 0.967 | 0.949 / 0.898 | 0.928 / 0.785 |
+| 1 | `big_rotframe` | frame rotation | – | 188k | 18 / 66 | 0.945 | 0.966 | 0.947 / 0.896 | 0.930 / 0.800 |
 | 2 | `big_lowsun` | rotation + sun shading | 3–15° | 188k | 18 / 66 | 0.939 | 0.968 | *0.964* / *0.959* | 0.953 / 0.908 |
 | 2 | `big_relight` | rotation + physics relighting | 3–15° | 188k | 18 / 66 | 0.940 | 0.968 | 0.963 / 0.955 | *0.960* / *0.946* |
 | 2 | `big_lowsun_gen` | rotation + sun shading | **2–40°** | 188k | 18 / 66 | 0.939 | 0.968 | *0.965* / *0.960* | 0.956 / 0.922 |
