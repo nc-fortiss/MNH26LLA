@@ -1,6 +1,6 @@
 # Preprocessing: augmented training datasets
 
-Builds augmented copies of the training set that `reference_pipeline/train.py` can use directly.
+Builds augmented copies of the training set that `pipeline/train.py` can use directly.
 
 - [rotation/](rotation/README.md): light from every **direction** (the test set has random camera roll).
 - [relight/](relight/README.md): optional, simulates a lower **sun** (test sun 4–10° vs training 10–30°).
@@ -10,7 +10,7 @@ Builds augmented copies of the training set that `reference_pipeline/train.py` c
 **1. Environment** with TensorFlow 2.19 and the Akida tools. Linux / WSL2:
 
 ```bash
-bash reference_pipeline/setup/setup_wsl.sh && source ~/.venvs/akida-gpu/bin/activate
+bash pipeline/setup/setup_wsl.sh && source ~/.venvs/akida-gpu/bin/activate
 ```
 
 Akida has no macOS build. On a Mac, use a Linux container instead (Docker Desktop):
@@ -30,7 +30,7 @@ docker run -it --rm -v "$PWD":/work -w /work selene-akida bash     # from the fo
 Give Docker at least 12 GB of memory (Settings → Resources): `train.py` loads the whole training
 set several times over.
 
-**2. Paths** (environment variables read by `reference_pipeline/landing/config.py`):
+**2. Paths** (environment variables read by `pipeline/landing/config.py`):
 
 | variable | what | example |
 |---|---|---|
@@ -59,7 +59,7 @@ version of any of them.
 
 ## Training on one
 
-From `reference_pipeline/`; point `LANDING_CACHE` at the dataset, and use `--augment none` because
+From `pipeline/`; point `LANDING_CACHE` at the dataset, and use `--augment none` because
 the augmentation is already in the data:
 
 ```bash

@@ -5,7 +5,7 @@ from pathlib import Path
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "reference_pipeline"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "pipeline"))
 from landing.config import CACHE_DIR, DATA_DIR      # noqa: E402,F401  (LANDING_DATA / LANDING_CACHE)
 from landing.data import to_uint8                   # noqa: E402,F401  (the pipeline's normalisation)
 

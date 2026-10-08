@@ -106,7 +106,7 @@ python -m preprocess.rotation.compose --rule soft75         #    base + soft75  
     └── base_soft75/          train-ready
 ```
 
-Train on one (from `reference_pipeline/`; `train.py` is unchanged, and `--augment none` because
+Train on one (from `pipeline/`; `train.py` is unchanged, and `--augment none` because
 the rotations are already in the data):
 
 ```bash

@@ -55,7 +55,7 @@ python -m preprocess.relight.build --source <cache>/rotation/combined/base_soft7
 Output: `<cache>/relight/<source name>_relit/`, train-ready:
 
 ```bash
-cd reference_pipeline
+cd pipeline
 LANDING_CACHE=<cache>/relight/base_soft75_relit python train.py --run-name relit --augment none
 ```
 

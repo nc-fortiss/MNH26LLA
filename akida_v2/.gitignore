@@ -1,0 +1,9 @@
+# experiment outputs: only small result files and the Akida model are committed
+runs/*/*
+!runs/*/results.json
+!runs/*/config.json
+!runs/*/history.csv
+!runs/*/model.fbz
+runs/**/*.log
+runs/*.done
+runs/*_quick/
