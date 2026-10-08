@@ -17,7 +17,7 @@ RUNS_DIR = ROOT / "runs"
 
 @dataclass
 class Config:
-    run_name: str = "baseline"
+    run_name: str = "unnamed"
     seed: int = 0
 
     # --- model (see model.py; defaults reproduce the 14k-param reference model) ---

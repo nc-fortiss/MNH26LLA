@@ -27,8 +27,9 @@ def prepare(split: str, chunk: int = 256) -> None:
     for s in range(0, len(X), chunk):
         xu8[s:s + chunk] = to_uint8(np.asarray(X[s:s + chunk]))
     xu8.flush()
-    for name in ("y", "valid"):
-        np.save(out / f"{name}.npy", np.load(DATA_DIR / split / f"{name}.npy"))
+    for name in ("y", "valid"):                                     # a test split may come without labels
+        if (DATA_DIR / split / f"{name}.npy").exists():
+            np.save(out / f"{name}.npy", np.load(DATA_DIR / split / f"{name}.npy"))
     print(f"{split}: {X.shape[0]} crops -> {out}")
 
 
@@ -40,11 +41,14 @@ def load(split: str, limit: int | None = None, root=None, mmap: bool = False) ->
     if not (d / "x.npy").exists():
         raise FileNotFoundError(f"{d} missing - run `python prepare_data.py` first")
     n = slice(None, limit)
+    x = np.load(d / "x.npy", mmap_mode="r" if mmap else None)
+    if not (d / "y.npy").exists():                                  # unlabelled split (e.g. a test set): images only
+        return {"x": x[n][..., None], "y": None, "valid": None, "sun": None}
     return {
-        "x": np.load(d / "x.npy", mmap_mode="r" if mmap else None)[n][..., None],  # + channel axis for Keras
+        "x": x[n][..., None],                                       # + channel axis for Keras
         "y": np.load(d / "y.npy")[n],
         "valid": np.load(d / "valid.npy")[n],
-        "sun": _sun_for(split, len(np.load(d / "y.npy", mmap_mode="r")))[n],
+        "sun": _sun_for(split, len(x))[n] if (DATA_DIR / split / "index.csv").exists() else None,
     }
 
 

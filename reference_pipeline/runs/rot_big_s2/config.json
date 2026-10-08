@@ -1,0 +1,32 @@
+{
+  "run_name": "rot_big_s2",
+  "seed": 2,
+  "stem_filters": 32,
+  "widths": [
+    64,
+    128,
+    256
+  ],
+  "extra_blocks": [
+    256,
+    256
+  ],
+  "epochs": 40,
+  "batch_size": 32,
+  "lr": 0.002,
+  "augment": "rot",
+  "lowsun_p": 0.5,
+  "sun_range": [
+    2.0,
+    40.0
+  ],
+  "relight_p": 0.5,
+  "train_cache": "",
+  "epoch_crops": 0,
+  "calib_samples": 1024,
+  "qat_epochs": 10,
+  "qat_lr": 0.0001,
+  "akida_eval_n": 0,
+  "quick": false,
+  "extra": {}
+}

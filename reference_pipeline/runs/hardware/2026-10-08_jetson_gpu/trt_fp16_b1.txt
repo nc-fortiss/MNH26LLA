@@ -1,0 +1,15 @@
+[10/08/2026-12:01:24] [I] TensorRT version: 8.5.2
+[10/08/2026-12:02:07] [I] === Performance summary ===
+[10/08/2026-12:02:07] [I] Throughput: 7941.01 qps
+[10/08/2026-12:02:07] [I] Latency: min = 0.128906 ms, max = 0.730469 ms, mean = 0.138606 ms, median = 0.138672 ms, percentile(90%) = 0.141602 ms, percentile(95%) = 0.144531 ms, percentile(99%) = 0.152344 ms
+[10/08/2026-12:02:07] [I] Enqueue Time: min = 0.0859375 ms, max = 0.25 ms, mean = 0.0970385 ms, median = 0.0966797 ms, percentile(90%) = 0.0996094 ms, percentile(95%) = 0.101562 ms, percentile(99%) = 0.111328 ms
+[10/08/2026-12:02:07] [I] H2D Latency: min = 0.0078125 ms, max = 0.0273438 ms, mean = 0.01199 ms, median = 0.0117188 ms, percentile(90%) = 0.0126953 ms, percentile(95%) = 0.0136719 ms, percentile(99%) = 0.015625 ms
+[10/08/2026-12:02:07] [I] GPU Compute Time: min = 0.117188 ms, max = 0.710938 ms, mean = 0.124773 ms, median = 0.125 ms, percentile(90%) = 0.127441 ms, percentile(95%) = 0.128906 ms, percentile(99%) = 0.136719 ms
+[10/08/2026-12:02:07] [I] D2H Latency: min = 0 ms, max = 0.0117188 ms, mean = 0.00179299 ms, median = 0.00195312 ms, percentile(90%) = 0.00390625 ms, percentile(95%) = 0.00390625 ms, percentile(99%) = 0.00390625 ms
+[10/08/2026-12:02:07] [I] Total Host Walltime: 40.0003 s
+[10/08/2026-12:02:07] [I] Total GPU Compute Time: 39.6334 s
+[10/08/2026-12:02:07] [W] * GPU compute time is unstable, with coefficient of variance = 2.56622%.
+[10/08/2026-12:02:07] [W]   If not already in use, locking GPU clock frequency or adding --useSpinWait may improve the stability.
+[10/08/2026-12:02:07] [I] Explanations of the performance metrics are printed in the verbose logs.
+[10/08/2026-12:02:07] [I] 
+&&&& PASSED TensorRT.trtexec [TensorRT v8502] # /usr/src/tensorrt/bin/trtexec --loadEngine=e_fp16_b1.plan --shapes=image:1x256x256x1 --duration=40 --warmUp=2000

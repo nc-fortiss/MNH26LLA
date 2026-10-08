@@ -16,7 +16,7 @@ SWEEP = (2, 5, 10, 20, 30, 40)                       # = landing.stress.SWEEP (T
 
 RUNS = [  # step, run, training augmentation, sun range of its lighting augmentation
     ("0", "noaug", "none", "–"),
-    ("1", "baseline", "90° rotations + mirror", "–"),
+    ("1", "rot90", "90° rotations + mirror", "–"),
     ("1", "rot", "rotation (ours)", "–"),
     ("1", "rot_s1", "rotation (ours), 2nd seed", "–"),
     ("2", "rot_lowsun", "rotation + sun shading", "4–10°"),
@@ -73,10 +73,27 @@ print("|---|" + "---|" * len(bands))
 for run, _ in KEY:
     print(f"| `{run}` | " + " | ".join(f"{ev[run][b]['auc']:.3f}" for b in bands) + " |")
 
+print("\nseed repeats (seeds 0, 1, 2): mean ± standard deviation, worst seed in brackets:\n")
+SEEDED = ["rot_big", "big_rotframe", "big_relight_gen", "big_rotframe_relight"]
+METRICS = [("val", "plain val"), ("val_rot", "val rotated"), ("shade_mean", "shading mean"),
+           ("shade_worst", "shading worst"), ("relit_mean", "relit mean"), ("relit_worst", "relit worst")]
+print("| run | " + " | ".join(m[1] for m in METRICS) + " |")
+print("|---|" + "---|" * len(METRICS))
+for run in SEEDED:
+    cells = []
+    for key, _ in METRICS:
+        v = [ev[r][key]["auc"] for r in (run, f"{run}_s1", f"{run}_s2")]
+        mean = sum(v) / 3
+        sd = (sum((x - mean) ** 2 for x in v) / 2) ** 0.5
+        own = (key.startswith("shade") and run in OWN["shade"]) or (key.startswith("relit") and run in OWN["relit"])
+        s = f"{mean:.3f} ± {sd:.3f} ({min(v):.3f})"
+        cells.append(f"*{s}*" if own else s)
+    print(f"| `{run}` | " + " | ".join(cells) + " |")
+
 print("\nblack-corner check: rotated val cut from the frame vs each crop rotated on its own:\n")
 print("| run | cut from the frame (no corners) | crop rotated alone (black corners) |")
 print("|---|---|---|")
-for run in ("baseline", "rot", "rot_big", "big_rotframe", "big_relight_gen", "big_rotframe_relight"):
+for run in ("rot90", "rot", "rot_big", "big_rotframe", "big_relight_gen", "big_rotframe_relight"):
     print(f"| `{run}` | {cell(run, 'val_rot')} | {cell(run, 'val_rot_crop')} |")
 
 # ---- figure 16

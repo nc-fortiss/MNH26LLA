@@ -224,5 +224,6 @@ python ~/hw_models/akida_power.py ~/hw_models/rot/model.fbz ~/hw_models/big_reli
 | 2026-10-07 | `big_lowsun_gen` (backup), same way: identical to the simulator | `2026-10-07_big_lowsun_gen_n64.txt`, `2026-10-07_big_lowsun_gen_full.txt` |
 | 2026-10-08 | power: board idle floor, and `rot`, `rot_ctx2`, `rot_big`, `big_relight_gen` on the full val set in one call each (`analysis/akida_power.py`, copied to `~/hw_models/`) | `2026-10-08_power_floor.txt` |
 | 2026-10-08 | power in both map modes (`AllNps`, `Minimal`) for `rot` and `big_relight_gen` | `2026-10-08_power_map_modes.txt` |
+| 2026-10-08 | GPU baseline: `big_relight_gen` float model with TensorRT (FP16, INT8; batch 1, 64), power via `jtop` (`analysis/jetson_gpu_power.sh`, in `~/hw_models/gpu/`); Akida board not used | `2026-10-08_jetson_gpu/` |
 
 Results of all sessions: [6_results.md](6_results.md), section 7.

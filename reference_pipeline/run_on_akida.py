@@ -41,8 +41,17 @@ def load_split(split: str, n: int | None) -> dict:
         raw = np.load(raw_dir / "X.npy", mmap_mode="r")[:n]
         x = np.concatenate([to_uint8(np.asarray(raw[s:s + 256])) for s in range(0, len(raw), 256)])
     print(f"data: {len(x)} {split} crops from {src}")
+    labelled = (src / "y.npy").exists()                             # a test split may come without labels
     return {"x": np.ascontiguousarray(x)[..., None],                # (N, 256, 256, 1) uint8
-            "y": np.load(src / "y.npy")[:n], "valid": np.load(src / "valid.npy")[:n]}
+            "y": np.load(src / "y.npy")[:n] if labelled else None,
+            "valid": np.load(src / "valid.npy")[:n] if labelled else None}
+
+
+def score(logits: np.ndarray, data: dict) -> dict:
+    """scores() if the split has labels, otherwise NaN (the logits are saved either way)."""
+    if data["y"] is None:
+        return {"auc": float("nan"), "rec_at_1fpr": float("nan"), "labels": False}
+    return scores(logits, data["y"], data["valid"])
 
 
 # ---------------------------------------------------------------- scores (numpy only)
@@ -95,7 +104,8 @@ def run_one(fbz: Path, data: dict, devices: list, a) -> dict:
 
     logits, secs = predict(model, data["x"], a.batch)
     result["backend"] = backend
-    result[backend] = scores(logits, data["y"], data["valid"])
+    result[backend] = score(logits, data)
+    np.save(fbz.parent / f"{a.split}_logits_{backend}.npy", logits)  # (N, 16, 16, 1) raw model outputs
     result[backend]["wall_clock_fps"] = round(len(data["x"]) / secs, 2)
     if devices:
         result["statistics"] = str(model.statistics)               # fps + power as measured by the board
@@ -105,7 +115,7 @@ def run_one(fbz: Path, data: dict, devices: list, a) -> dict:
     if devices and not a.no_sim_check:
         sim_logits, _ = predict(akida.Model(str(fbz)), data["x"], a.batch)   # fresh, unmapped copy
         diff = np.abs(logits - sim_logits)
-        result["simulator"] = scores(sim_logits, data["y"], data["valid"])
+        result["simulator"] = score(sim_logits, data)
         result["hw_vs_sim"] = {"max_abs_diff": float(diff.max()), "identical": bool(diff.max() == 0)}
         print("simulator:", result["simulator"])
         print("hardware vs simulator:", result["hw_vs_sim"])

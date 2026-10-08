@@ -1,0 +1,13 @@
+[10/08/2026-12:06:49] [I] TensorRT version: 8.5.2
+[10/08/2026-12:07:32] [I] === Performance summary ===
+[10/08/2026-12:07:32] [I] Throughput: 504.481 qps
+[10/08/2026-12:07:32] [I] Latency: min = 2.70703 ms, max = 3.5 ms, mean = 2.80703 ms, median = 2.79883 ms, percentile(90%) = 2.85938 ms, percentile(95%) = 2.86719 ms, percentile(99%) = 2.88281 ms
+[10/08/2026-12:07:32] [I] Enqueue Time: min = 0.0859375 ms, max = 0.407227 ms, mean = 0.189823 ms, median = 0.208008 ms, percentile(90%) = 0.254883 ms, percentile(95%) = 0.261719 ms, percentile(99%) = 0.287109 ms
+[10/08/2026-12:07:32] [I] H2D Latency: min = 0.711914 ms, max = 0.890625 ms, mean = 0.81207 ms, median = 0.804688 ms, percentile(90%) = 0.863281 ms, percentile(95%) = 0.869141 ms, percentile(99%) = 0.874023 ms
+[10/08/2026-12:07:32] [I] GPU Compute Time: min = 1.92188 ms, max = 2.66992 ms, mean = 1.98088 ms, median = 1.98047 ms, percentile(90%) = 1.98828 ms, percentile(95%) = 1.99219 ms, percentile(99%) = 2.00244 ms
+[10/08/2026-12:07:32] [I] D2H Latency: min = 0.00390625 ms, max = 0.0332031 ms, mean = 0.0140274 ms, median = 0.0117188 ms, percentile(90%) = 0.0283203 ms, percentile(95%) = 0.0292969 ms, percentile(99%) = 0.03125 ms
+[10/08/2026-12:07:32] [I] Total Host Walltime: 40.0054 s
+[10/08/2026-12:07:32] [I] Total GPU Compute Time: 39.9781 s
+[10/08/2026-12:07:32] [I] Explanations of the performance metrics are printed in the verbose logs.
+[10/08/2026-12:07:32] [I] 
+&&&& PASSED TensorRT.trtexec [TensorRT v8502] # /usr/src/tensorrt/bin/trtexec --loadEngine=e_int8_b64.plan --shapes=image:64x256x256x1 --duration=40 --warmUp=2000

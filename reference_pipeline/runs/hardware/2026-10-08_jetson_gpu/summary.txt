@@ -1,0 +1,7 @@
+idle power per rail (mW): TOTAL 7104, VDDQ_VDD2_1V8AO 505, VDD_CPU_CV 844, VDD_GPU_SOC 2441, VIN_SYS_5V0 3314
+
+run               fps        TOTAL +mW VDDQ_VDD2_1V8AO +mW   VDD_CPU_CV +mW  VDD_GPU_SOC +mW  VIN_SYS_5V0 +mW  mJ/frame (GPU rail)  mJ/frame (all rails)
+fp16_b1        7941.0            18133              583             1536            14597             1416                1.838                 2.283
+fp16_b64      19231.4            46887             4402              375            34993             7117                1.820                 2.438
+int8_b1        9671.3            14102              490             1536            10779             1297                1.115                 1.458
+int8_b64      32286.8            41059             4361              385            29222             7092                0.905                 1.272

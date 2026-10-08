@@ -1,5 +1,5 @@
 {
-  "run_name": "baseline",
+  "run_name": "rot90",
   "seed": 0,
   "stem_filters": 16,
   "widths": [
