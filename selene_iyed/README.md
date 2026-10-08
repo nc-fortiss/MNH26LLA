@@ -1,74 +1,49 @@
-# selene_iyed: compact Akida v1 landing-site model (v1 on the chip, v2 ready to train)
+# selene_iyed: a small, fast landing-site detector on the Akida chip
 
-Eyed's pipeline, kept separate from `reference_pipeline/` for comparison. Same task and data:
-one 256×256 crop in, a 16×16 "safe to land" grid out, Akida v1 (AKD1000) compatible.
+**In one sentence:** a 22k-parameter neural network looks at one lunar descent image and marks
+which parts of the ground are safe to land on, and it runs on the real BrainChip Akida AKD1000.
 
-## v1: on the real AKD1000 (2026-10-08)
+## What it does
 
-22k-parameter CNN, trained with rotation + flips + gamma 0.5 input + contrast / "lower sun"
-augmentation, float → PTQ (8/4/4, per-tensor) → QAT → Akida v1. Three seeds, Akida simulator:
-
-| | seed 0 | seed 1 | seed 2 |
-|---|---|---|---|
-| val (plain) AUC | 0.9377 | 0.9372 | 0.9364 |
-| val rotated AUC | 0.9319 | 0.9318 | 0.9318 |
-| val hard (sun < 15°, rotated) AUC | 0.9309 | 0.9304 | 0.9310 |
-| success@1 on val hard | 0.885 | 0.875 | 0.873 |
-
-On the board (Jetson AGX Orin + AKD1000, `run_on_chip.py`, full val, seed 0), next to
-`big_relight_gen` measured the same way:
-
-| | v1 (seed 0) | big_relight_gen |
-|---|---|---|
-| AUC plain val (chip) | 0.9376 | 0.9398 |
-| chip = simulator | identical | identical |
-| throughput | 145 fps (6.9 ms/frame) | 103 fps (9.7 ms/frame) |
-| board power during inference ¹ | 1.09 W | 1.30 W |
-| energy per frame ¹ | 7.05 mJ | 12.47 mJ |
-| NPs | 71 + HRC | 65 + HRC |
-| program size | 111 KB | 283 KB |
-| parameters | 22k | 188k |
-
-¹ 64-crop runs, board power incl. idle floor. Lighting sweep (val relit to 2–40° and rotated,
-k-hesselmann's relighting): v1 mean 0.913, worst 0.857 (at 2°).
-
-## v2: prepared, not trained yet
-
-`train_v2.py` keeps the v1 chain and adds what the team measured to help:
-
-| from | what |
-|---|---|
-| Ahmed (`ahmed` branch) | stride-2 separable downsampling + context blocks (`model.ARCHS`: v2m = his "medium"); rotation cut from the full 512×512 frame (no empty corners, soft75 labels) |
-| k-hesselmann (`main`) | physics relighting to a random 2–40° sun (`relight.py`, adapted copy); lighting-sweep evaluation |
-| v1 | gamma 0.5 input, flips, milder contrast augmentation, val hard, PTQ/QAT, chip script |
-
-Model selection: mean of val-hard AUC and the relit-sweep mean AUC. All three v2 presets
-(v2m 68k, v2x 104k, v2l 188k params) pass compatibility, PTQ, conversion and map onto the
-AKD1000 (74 / 76 / 66 NPs). A 4-epoch v2m check reached val hard 0.926, sweep mean 0.915.
-
-## Run it
-
-Scripts expect the release folders `train/`, `val/`, `models/` next to them (copy or link the
-`release_v4` data here). GPU server (Apptainer, see `cluster/setup.sh`):
-
-```bash
-bash cluster/run.sh make_val_sets.py --sweep     # val sets + lighting sweep
-bash cluster/queue_v2.sh                         # v2m, v2l, v2x, v2m without relighting
-bash cluster/queue_v2.sh seeds v2m               # seeds 1 + 2 of the winner
-bash cluster/run.sh compare_runs.py              # one table of all runs
+```
+256×256 camera image  ──►  network on the Akida chip  ──►  16×16 grid: safe / not safe
 ```
 
-On the board: copy `run_on_chip.py preprocess.py evaluate.py <model>.fbz` to the Jetson, then
-`python run_on_chip.py --fbz model_v1.fbz --require-hw` (add `--gamma` if the model used another).
+## Results (v1, measured on the real chip)
 
-| file | what |
-|---|---|
-| `preprocess.py` | float radiance → per-crop p99 → gamma → uint8 (training, calibration and chip) |
-| `augment.py` | rotation (crop and in-frame), flips, contrast; labels always move with the image |
-| `relight.py` | physics relighting (k-hesselmann, adapted) |
-| `make_val_sets.py` | val clean / rotated / hard + relit sweep |
-| `model.py` | v1 and v2 architectures |
-| `train.py`, `train_v2.py` | float → PTQ → QAT → Akida → map |
-| `akida_check.py` | untrained models through the chip path (`--v2`, `--activations`) |
-| `run_on_chip.py`, `score_fbz.py`, `compare_runs.py` | board run, simulator scoring, run table |
-| `runs/` | v1 results (3 seeds, `.fbz` included) and the board logs |
+| | ours v1 | team's big model (`big_relight_gen`) |
+|---|---|---|
+| Accuracy (AUC, hard images: low sun + rotated) | **0.931** | 0.929 |
+| Accuracy (AUC, plain validation) | 0.938 | **0.940** |
+| Speed | **145 images/s** (6.9 ms each) | 103 images/s |
+| Energy per image | **7 mJ** | 12.5 mJ |
+| Size | **22k parameters** | 188k |
+| Chip gives the same answers as the simulation | yes | yes |
+
+Same accuracy, **~45 % less energy, 1.4× faster, 8× smaller.**
+
+![comparison](figures/slide_model_matrix.png)
+
+## How we got there, in 5 ideas
+
+1. **Train on what the chip sees:** images are turned into whole numbers 0–255 (uint8) the same
+   way for training, calibration and the chip, so nothing changes at deployment.
+2. **The Moon has no "up":** every training image is randomly rotated and mirrored (hint #1).
+3. **Darker is harder:** brightness is normalised per image and dark tones are lifted (gamma), so
+   shadows keep their detail; training images are also darkened at random.
+4. **Judge on hard cases:** models are chosen on low-sun, rotated images, which rank models like
+   the hidden test does (plain validation ranks them backwards).
+5. **Round, then practise:** the model is rounded to 4-bit numbers (PTQ) and trained a bit more
+   with rounding on (QAT), so the chip loses almost no accuracy.
+
+## What's next: v2 (code ready, not trained yet)
+
+v2 combines the best of the team: Ahmed's cheaper network and rotation inside the full image,
+k-hesselmann's physics relighting (sun 2–40°, hint #2), and our pipeline. A 4-epoch test is
+already more robust at a 2° sun than v1 (0.886 vs 0.857). Train it with
+`bash cluster/queue_v2.sh` on the GPU server.
+
+## More
+
+- Full technical documentation: [docs/DOCUMENTATION.md](docs/DOCUMENTATION.md)
+- Presentation material (future work, comparisons): [docs/PRESENTATION_NOTES.md](docs/PRESENTATION_NOTES.md)
