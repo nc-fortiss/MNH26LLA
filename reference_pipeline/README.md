@@ -95,7 +95,9 @@ python run_on_akida.py --require-hw                          # all current candi
 
 ## Things to know
 
-- **Choose models by robustness** (rotated val, and mean / worst case over the lighting sweep),
-  not by plain val, which has exactly the training conditions ([docs/6a_validation.md](docs/6a_validation.md), section 1).
-- **Results:** overview [docs/6_results.md](docs/6_results.md); details in 6a (validation), 6b (hidden test), 6c (hardware and power).
+- **Judge models on plain val and on the robustness sets together.** On the hidden test, plain val
+  ranked the models best (Spearman ρ = 0.83, [docs/6b_test.md](docs/6b_test.md), section 4); the
+  robustness sets (rotated val, lighting sweep, albedo) show what plain val can't: grazing light,
+  any heading, albedo ([docs/6a_validation.md](docs/6a_validation.md), section 1).
+- **Results:** overview [docs/6_results.md](docs/6_results.md); details in [6a](docs/6a_validation.md) (validation), [6b](docs/6b_test.md) (hidden test), [6c](docs/6c_hardware_power.md) (hardware and power).
 - **"NPs"** are reported in two map modes; "minimal" shows the real size ([docs/3_akida_v1_reference.md](docs/3_akida_v1_reference.md), section 5).
