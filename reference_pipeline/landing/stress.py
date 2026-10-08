@@ -10,6 +10,12 @@ detector has to generalize over, without assuming any particular operating condi
   shade_e<E>    val shaded to sun elevation E (first-order shading, landing.data.low_sun), rotated
   relit_e<E>    val physically relit to E (landing/relight.py, randomized photometry), rotated
                 for E in SWEEP: a Monte Carlo sweep over lighting, from grazing light to high sun
+  val_rot_crop  the older rotated set (each crop rotated on its own: black corners, those cells
+                masked). Informational only: it measures how much a model depends on black corners.
+
+Rotated sets are cut from inside the rotated 512x512 frame (precompute_frames.py --val, Ahmed's
+frame-based method): no black corners, like a real camera image, so models trained with either
+rotation method are tested on equal terms. Labels: soft75 rule (see precompute_frames.py).
 
 Summaries per model: mean and worst case over the sweep, for each simulator. A model trained with
 one simulator is flattered by that simulator's sweep, so judge each lighting augmentation on the
@@ -55,18 +61,39 @@ def _rotated(x: np.ndarray, val: dict, seed: int, cache_name: str, sun_e2=None) 
     return {"x": np.load(path), "y": t[..., 0].astype(np.uint8), "valid": t[..., 1].astype(np.uint8)}
 
 
+FRAME_DIR = CACHE_DIR / "stress_frame" / "val"                     # precompute_frames.py --val
+
+
+def _frame_set(name: str) -> dict:
+    """A frame-based rotated val set (rot, relit_e<E>) with its soft75 labels."""
+    return {"x": np.load(FRAME_DIR / f"{name}.npy")[..., None], "y": np.load(FRAME_DIR / "y.npy"),
+            "valid": np.load(FRAME_DIR / "valid.npy")}
+
+
+def _frame_shaded(val: dict, e2: float) -> dict:
+    """Frame-based rotated val, then shaded to sun e2. low_sun is isotropic (local mean, no
+    direction), so shading after the rotation equals shading before it."""
+    s, path = _frame_set("rot"), CACHE_DIR / "stress" / f"frame_shade_e{e2}.npy"
+    if not path.exists():
+        path.parent.mkdir(parents=True, exist_ok=True)
+        ds = tf.data.Dataset.from_tensor_slices((s["x"], val["sun"])).map(lambda xi, sun: low_sun(xi, sun, float(e2)))
+        np.save(path, np.concatenate([np.asarray(b) for b in ds.batch(128)]))
+    return {**s, "x": np.load(path)}
+
+
 def build(val: dict, seed: int = 0) -> dict:
     """{name: loader()} -- sets are built and loaded one at a time (each is ~100 MB)."""
+    if seed != 0 or not (FRAME_DIR / "rot.npy").exists():
+        raise FileNotFoundError(f"{FRAME_DIR} missing - run `python precompute_frames.py --val` (seed 0)")
     sets = {
         "val": lambda: {k: val[k] for k in ("x", "y", "valid")},
-        "val_rot": lambda: _rotated(val["x"], val, seed, "rot"),
+        "val_rot": lambda: _frame_set("rot"),
     }
     for e in SWEEP:
-        sets[f"shade_e{e}"] = (lambda e=e: _rotated(val["x"], val, seed, f"shade_e{e}", sun_e2=e))
-    sweep_dir = CACHE_DIR / "relit_sweep" / "val"
-    if all((sweep_dir / f"e{e}.npy").exists() for e in SWEEP):
-        for e in SWEEP:
-            sets[f"relit_e{e}"] = (lambda e=e: _rotated(np.load(sweep_dir / f"e{e}.npy")[..., None], val, seed, f"relit_e{e}"))
+        sets[f"shade_e{e}"] = (lambda e=e: _frame_shaded(val, e))
+    for e in SWEEP:
+        sets[f"relit_e{e}"] = (lambda e=e: _frame_set(f"relit_e{e}"))
+    sets["val_rot_crop"] = lambda: _rotated(val["x"], val, seed, "rot")
     return sets
 
 

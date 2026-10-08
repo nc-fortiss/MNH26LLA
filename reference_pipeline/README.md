@@ -24,13 +24,15 @@ reference_pipeline/
 │   └── relight_eval.py     relit vs real low-sun image comparison (sanity check)
 ├── prepare_data.py       step 1: build the uint8 data cache (once)
 ├── precompute_relit.py   step 1b (only for --augment ...+relight): randomized relit copies
+├── precompute_frames.py  step 1c: corner-free rotated val sets for evaluate.py (--val), and relit
+│                         frames cut with Ahmed's frame-based rotation for training (--train)
 ├── train.py              step 2: float → 4-bit quantization → QAT → Akida model, scored after every stage
 ├── evaluate.py           score models on plain val + the robustness evaluation
 ├── check_deploy.py       checklist: is a trained model ready for the AKD1000?
 ├── run_on_akida.py       step 3: run models on the physical board (simulator if no board)
 ├── analysis/             scripts that produced the figures and numbers in docs/
 ├── notebooks/            01_pipeline_walkthrough.ipynb: every step with pictures (outputs saved)
-├── setup/                environment (requirements, WSL setup) + the queue scripts that started each run
+├── setup/                environment (WSL, GPU server) + the queue scripts that started each run
 └── runs/<run>/           one folder per experiment: config, history, results, model.fbz
                           (weights are local only); runs/hardware/: board logs
 ```
@@ -51,6 +53,7 @@ bash setup/setup_wsl.sh                   # once: creates ~/.venvs/akida-gpu (�
 source ~/.venvs/akida-gpu/bin/activate
 python prepare_data.py                    # once: uint8 cache
 python precompute_relit.py                # once, only for relighting runs (~6 min on 16 cores)
+python precompute_frames.py --val         # once: the rotated evaluation sets (~2 min on 8 cores)
 ```
 
 **VS Code:** *WSL: Open Folder in WSL…*, interpreter `~/.venvs/akida-gpu/bin/python`; notebooks use

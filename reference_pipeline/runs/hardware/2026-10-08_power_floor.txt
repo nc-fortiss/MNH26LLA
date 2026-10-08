@@ -1,0 +1,14 @@
+1544 crops per model, one inference call each
+
+rot: Average framerate = 204.99 fps Last inference power range (mW): Avg 1193.93 / Min 1173.00 / Max 1222.00 / Std 13.64 Last inference energy consumed (mJ/frame): 5.82 Last inference clock: 2209072293 Last program clock: 655714
+rot_ctx2: Average framerate = 183.03 fps Last inference power range (mW): Avg 1209.80 / Min 1190.00 / Max 1234.00 / Std 10.11 Last inference energy consumed (mJ/frame): 6.61 Last inference clock: 2478549438 Last program clock: 651445
+rot_big: Average framerate = 120.01 fps Last inference power range (mW): Avg 1359.28 / Min 1330.00 / Max 1379.00 / Std 11.16 Last inference energy consumed (mJ/frame): 11.33 Last inference clock: 3805217791 Last program clock: 766733
+big_relight_gen: Average framerate = 112.70 fps Last inference power range (mW): Avg 1352.06 / Min 1337.00 / Max 1377.00 / Std 8.52 Last inference energy consumed (mJ/frame): 12.00 Last inference clock: 4055552835 Last program clock: 767102
+
+board floor (idle) power: 932 mW
+
+model                 fps  board mW  above floor mW  board mJ/frame  model mJ/frame
+rot                 205.0      1194             262            5.82            1.28
+rot_ctx2            183.0      1210             278            6.61            1.52
+rot_big             120.0      1359             427           11.33            3.56
+big_relight_gen     112.7      1352             420           12.00            3.73

@@ -33,6 +33,11 @@ class Config:
     lowsun_p: float = 0.5                   # share of crops given sun shading (when "lowsun" is on)
     sun_range: tuple = (2.0, 40.0)          # target sun elevations for lighting augmentation, both directions
     relight_p: float = 0.5                  # share of crops replaced by a relit copy (when "relight" is on)
+    train_cache: str = ""                   # folder with train/{x,y,valid}.npy of a prepared dataset (e.g. Ahmed's
+                                            # rotation sets); "" = CACHE_DIR. Val is always CACHE_DIR's.
+    epoch_crops: int = 0                    # crops per epoch; 0 = the whole training set. Set it to 5972 (the
+                                            # original train size) so bigger prepared datasets get the same
+                                            # number of training steps as the online augmentations
 
     # --- quantization + QAT (Akida v1 rules) ---
     calib_samples: int = 1024

@@ -28,6 +28,8 @@ import pandas as pd
 import tensorflow as tf
 import tf_keras as keras
 
+if os.environ.get("LANDING_CPU_ONLY"):                              # setup/cpu_run.sh: leave the GPU alone
+    tf.config.set_visible_devices([], "GPU")
 for gpu in tf.config.list_physical_devices("GPU"):                 # don't grab all 6 GB up front
     tf.config.experimental.set_memory_growth(gpu, True)
 
@@ -53,6 +55,10 @@ def parse_args() -> Config:
     p.add_argument("--relight-p", type=float, default=c.relight_p)
     p.add_argument("--sun-range", type=float, nargs=2, default=list(c.sun_range),
                    help="target sun elevations (deg) for the lowsun shading augmentation")
+    p.add_argument("--train-cache", default=c.train_cache,
+                   help="prepared dataset folder with train/ (e.g. Ahmed's rotation sets); use with --augment none")
+    p.add_argument("--epoch-crops", type=int, default=c.epoch_crops,
+                   help="crops per epoch (0 = whole set); 5972 gives prepared datasets the usual number of steps")
     p.add_argument("--qat-epochs", type=int, default=c.qat_epochs)
     p.add_argument("--qat-lr", type=float, default=c.qat_lr)
     p.add_argument("--akida-eval-n", type=int, default=c.akida_eval_n)
@@ -67,15 +73,15 @@ def parse_args() -> Config:
     return cfg
 
 
-def fit(model, train_ds, val, epochs, lr, ckpt):
+def fit(model, train_ds, val, epochs, lr, ckpt, steps_per_epoch=None):
     """Train with a cosine-decaying learning rate; keep the weights with the best val AUC."""
-    steps = epochs * len(train_ds)
+    steps = epochs * (steps_per_epoch or len(train_ds))
     model.compile(optimizer=keras.optimizers.Adam(keras.optimizers.schedules.CosineDecay(lr, steps)),
                   loss=masked_bce)
     callbacks = [ValScores(val),                                    # must run before the checkpoint
                  keras.callbacks.ModelCheckpoint(str(ckpt), monitor="val_auc", mode="max",
                                                  save_best_only=True, save_weights_only=True)]
-    hist = model.fit(train_ds, epochs=epochs, callbacks=callbacks, verbose=2)
+    hist = model.fit(train_ds, epochs=epochs, steps_per_epoch=steps_per_epoch, callbacks=callbacks, verbose=2)
     model.load_weights(str(ckpt))
     return pd.DataFrame(hist.history)
 
@@ -89,11 +95,17 @@ def main():
     print("GPUs:", tf.config.list_physical_devices("GPU") or "none - training on CPU")
 
     limit = (256, 128) if cfg.quick else (None, None)
-    train, val = data.load("train", limit[0]), data.load("val", limit[1])
+    if cfg.train_cache and "relight" in cfg.augment:
+        raise SystemExit("--train-cache can't be combined with --augment relight (relit copies index CACHE_DIR rows)")
+    train = data.load("train", limit[0], root=cfg.train_cache or None, mmap=bool(cfg.train_cache))
+    val = data.load("val", limit[1])
     relit = data.load_relit("train", limit[0]) if "relight" in cfg.augment else None
     train_ds = data.make_dataset(train, cfg.batch_size, shuffle=True, augment=cfg.augment, seed=cfg.seed,
                                  lowsun_p=cfg.lowsun_p, relit=relit, relight_p=cfg.relight_p,
                                  sun_range=cfg.sun_range)
+    spe = cfg.epoch_crops // cfg.batch_size if cfg.epoch_crops else None
+    if spe:
+        train_ds = train_ds.repeat()                                # epochs of epoch_crops, reshuffled each pass
     print(f"train {len(train['x'])} crops | val {len(val['x'])} crops | base rate {train['y'].mean():.3f}")
     results, t0 = {}, time.time()
 
@@ -101,7 +113,7 @@ def main():
     model = build_model(cfg)
     model.summary(line_length=100)
     print(f"receptive field: {receptive_field(cfg)} px per output cell")
-    h_float = fit(model, train_ds, val, cfg.epochs, cfg.lr, out / "float.weights.h5")
+    h_float = fit(model, train_ds, val, cfg.epochs, cfg.lr, out / "float.weights.h5", spe)
     results["float"] = scores(model.predict(val["x"], verbose=0), val["y"], val["valid"])
     print("float:", results["float"])
 
@@ -113,7 +125,7 @@ def main():
     print("ptq:", results["ptq"])
 
     # 3. quantization-aware training -----------------------------------------------------
-    h_qat = fit(qmodel, train_ds, val, cfg.qat_epochs, cfg.qat_lr, out / "qat.weights.h5")
+    h_qat = fit(qmodel, train_ds, val, cfg.qat_epochs, cfg.qat_lr, out / "qat.weights.h5", spe)
     q_logits = qmodel.predict(val["x"], verbose=0)
     results["qat"] = scores(q_logits, val["y"], val["valid"])
     print("qat:", results["qat"])

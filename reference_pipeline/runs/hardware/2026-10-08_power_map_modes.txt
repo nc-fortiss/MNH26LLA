@@ -1,0 +1,14 @@
+1544 crops per model, one inference call each
+
+rot AllNps: Average framerate = 204.99 fps Last inference power range (mW): Avg 1177.57 / Min 1157.00 / Max 1211.00 / Std 13.01 Last inference energy consumed (mJ/frame): 5.74 Last inference clock: 2209077868 Last program clock: 655471
+rot Minimal: Average framerate = 83.98 fps Last inference power range (mW): Avg 982.47 / Min 979.00 / Max 985.00 / Std 1.65 Last inference energy consumed (mJ/frame): 11.70 Last inference clock: 1171227352 Last program clock: 80394
+big_relight_gen AllNps: Average framerate = 112.72 fps Last inference power range (mW): Avg 1334.98 / Min 1316.00 / Max 1357.00 / Std 8.75 Last inference energy consumed (mJ/frame): 11.84 Last inference clock: 4055034260 Last program clock: 767039
+big_relight_gen Minimal: Average framerate = 31.71 fps Last inference power range (mW): Avg 1062.29 / Min 1047.00 / Max 1066.00 / Std 2.39 Last inference energy consumed (mJ/frame): 33.50 Last inference clock: 1665796604 Last program clock: 272468
+
+board floor (idle) power: 917 mW
+
+model, map mode               fps  board mW  above floor mW  board mJ/frame  model mJ/frame
+rot AllNps                  205.0      1178             261            5.74            1.27
+rot Minimal                  84.0       982              66           11.70            0.78
+big_relight_gen AllNps      112.7      1335             418           11.84            3.71
+big_relight_gen Minimal      31.7      1062             146           33.50            4.59

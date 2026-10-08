@@ -1,0 +1,32 @@
+{
+  "run_name": "big_rotframe_relight",
+  "seed": 0,
+  "stem_filters": 32,
+  "widths": [
+    64,
+    128,
+    256
+  ],
+  "extra_blocks": [
+    256,
+    256
+  ],
+  "epochs": 40,
+  "batch_size": 32,
+  "lr": 0.002,
+  "augment": "none",
+  "lowsun_p": 0.5,
+  "sun_range": [
+    2.0,
+    40.0
+  ],
+  "relight_p": 0.5,
+  "train_cache": "/hackathon/mnh26lla/.cache/landing/rotation/combined/base_soft75_relit",
+  "epoch_crops": 5972,
+  "calib_samples": 1024,
+  "qat_epochs": 10,
+  "qat_lr": 0.0001,
+  "akida_eval_n": 0,
+  "quick": false,
+  "extra": {}
+}

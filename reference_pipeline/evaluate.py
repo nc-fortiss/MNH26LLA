@@ -4,7 +4,7 @@ rotated val, and val re-lit across a sweep of sun elevations with two independen
     python evaluate.py runs/baseline runs/rot          # run folders or .fbz files
     python evaluate.py --reference                     # + the organizers' 9 reference models (baselines)
 
-Results are merged into runs/stress_eval.json. Select models by robustness (rotated val, and the
+Results are merged into runs/robustness_eval.json. Select models by robustness (rotated val, and the
 mean / worst case over the lighting sweep), not by plain val.
 """
 import argparse
@@ -15,7 +15,12 @@ from pathlib import Path
 os.environ.setdefault("TF_CPP_MIN_LOG_LEVEL", "2")
 os.environ["TF_USE_LEGACY_KERAS"] = "1"
 
-from landing import data, stress
+import tensorflow as tf
+
+if os.environ.get("LANDING_CPU_ONLY"):                              # setup/cpu_run.sh: leave the GPU alone
+    tf.config.set_visible_devices([], "GPU")
+
+from landing import data, stress  # noqa: E402
 from landing.config import ROOT, RUNS_DIR
 
 REFERENCE_DIR = ROOT / "mnh26lla" / "reference_model_v4-20261005T104031Z-1-001" / "reference_model_v4"
@@ -25,7 +30,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("models", nargs="*", help="run folders (containing model.fbz) or .fbz files")
     p.add_argument("--reference", action="store_true", help="also score the organizers' reference arms")
-    p.add_argument("--out", default=str(RUNS_DIR / "stress_eval.json"))
+    p.add_argument("--out", default=str(RUNS_DIR / "robustness_eval.json"))
     a = p.parse_args()
 
     fbzs = {}

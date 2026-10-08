@@ -2,20 +2,19 @@
 
 > **Answers:** how the relighting augmentation works (theory), which practical problems came up and how they were fixed, and how realistic its images are.
 > **Read if:** you work on relighting, or want the full research write-up for the pitch. Its effect on the *models* is in [6_results.md](6_results.md).
-> **Status:** 2026-10-07; method final. Sun range 2–40°, lower or higher than the source (runs `*_gen`); earlier runs used 3–15°.
+> **Status:** 2026-10-08; method final. Sun range 2–40°, lower or higher than the source (runs `*_gen`; earlier runs used 3–15°). Used per crop (step 2) and on whole frames before frame-based rotation (step 3, [4_augmentation.md](4_augmentation.md)).
 
 **What it is.** An image-only augmentation that takes a training frame lit at 10–30° sun
 elevation and re-renders it as if the sun stood elsewhere in a broad range (2–40°). It recovers
 the terrain's relief from the image's shading (*photoclinometry*), then re-lights that relief
-with physically placed shadows. No elevation data is used; labels don't change.
+with physically placed shadows. No elevation data is used; labels don't change. Code:
+[`landing/relight.py`](../landing/relight.py).
 
-**Status (2026-10-06).** Implemented in [`landing/relight.py`](../landing/relight.py). On synthetic
-terrain with known heights it reproduces the true low-sun image much better than the simpler
-sun shading augmentation (shadow overlap 0.74–0.83 vs 0.33–0.46). On 20 real same-ground
-pairs it gives 9.6 % shadow vs 9.1 % in the real low-sun frames (sun shading: 6.1 %). On
-aligned, held-out real pairs (24° → 11°) it is on par with sun shading for a typical pair, and
-much better in scenes dominated by cast shadows, but occasionally overshoots (section 8).
-Its effect on the *models*: [6_results.md](6_results.md).
+**In short.** On synthetic terrain with known heights it reproduces the true low-sun image much
+better than the simpler sun-shading augmentation, mainly because it casts shadows. On real
+same-ground pairs (24° → 11°) it is on par with sun shading for a typical scene and much better
+where cast shadows dominate, but occasionally overshoots (section 7). Its effect on the *models*
+is in [6_results.md](6_results.md).
 
 ### Design principle: generalize over lighting, don't imitate the renderer
 
@@ -32,7 +31,7 @@ well we copy one renderer, and would teach the model its quirks. So:
    settings (windows, slope cap) were chosen with synthetic terrain of *known* height, rendered
    by our own forward model, which is independent of the organizers' renderer.
 3. **Real frames from the dataset are only a sanity check.** The real-pair comparisons
-   (sections 7.2 and 8) catch gross failures, such as overshooting shadows. They are not
+   (sections 7.2 and 7.3) catch gross failures, such as overshooting shadows. They are not
    optimized against.
 4. **Only the model decides.** An augmentation is kept if it makes the *model* more robust across
    the whole lighting sweep (`landing/stress.py`), not if its images look more like the dataset's.
@@ -212,7 +211,9 @@ independently of $n$: $g > 1$ for a lower sun, $g < 1$ for a higher one. That is
 does, with a 31 px local mean as the flat level and clipping at zero for self-shadow.
 
 What it *cannot* do is cast shadows: those depend on the terrain upstream, not on the pixel
-itself. Figure 5 and section 7 show exactly that gap.
+itself. Figure 5 and section 7 show exactly that gap. The practical consequences (cost, online vs
+offline, why we keep both as independent simulators) are compared in
+[4_augmentation.md](4_augmentation.md), step 2.
 
 ## 6. Practical problems and their fixes
 
@@ -293,7 +294,19 @@ combinations give the right shadow share (figure 7). Instead of pinning one valu
 dataset, the relief gain is **randomized over 0.7–1.3** per relit copy, so the model sees both
 under- and overestimated relief.
 
-## 7. Validation
+### 6.9 Uniform albedo is assumed
+**A limitation of the method.** Photoclinometry reads every brightness change as a slope. The
+127 px flat level absorbs *slow* albedo changes, but a sharp dark patch would be inverted into a
+spurious slope and re-lit as such. This dataset most likely has uniform albedo (it was rendered
+over an elevation model), so it doesn't show up here; for real imagery it is the reason for the
+proposed albedo randomization ([4_augmentation.md](4_augmentation.md), step 4).
+
+## 7. Validation: three levels of evidence
+
+From strongest to weakest control over the truth: synthetic terrain with *known* heights (7.1),
+real same-ground pairs compared by shadow share (7.2), and real pairs aligned pixel by pixel
+(7.3). The real pairs are the organizers' renderer output, so per the design principle they are a
+sanity check, never a target.
 
 ### 7.1 Synthetic terrain with known heights
 
@@ -313,7 +326,7 @@ Scores outside a 64 px sun-side margin: Pearson r / shadow IoU.
 The true shadow share is 13 % at 10°, 22 % at 7° and 39 % at 4°. Synthetic terrain has no noise
 and no albedo variation, so these are upper bounds; the real-pair tests are the real check.
 
-### 7.2 Real pairs: shadow share (no alignment needed; sanity check, not a target)
+### 7.2 Real pairs: shadow share (no alignment needed)
 
 ![calibration](figures/13_relight_calibration.png)
 
@@ -328,18 +341,12 @@ low-sun frames.*
 | relighting: first version → final | 4.3 % → 5.1 % → 9.7 % → **9.6 %** |
 | **real low-sun frames** | **9.1 %** |
 
-### 7.3 Visual comparison
-
 ![preview](figures/08_relight_real_preview.png)
 
 *Figure 8. Three real high-sun frames relit to the sun of a real low-sun frame of the same ground
 (rightmost column; not aligned in this figure).*
 
-## 8. Quantitative pair test (aligned, no neural network; sanity check, not a target)
-
-These real low-sun frames are the organizers' renderer output. Per the design principle, this
-test only checks that relighting produces *plausible* low-sun images without gross failures. It
-is not used to tune parameters or to decide whether the augmentation is kept.
+### 7.3 Real pairs, aligned (no neural network)
 
 Shadow share (7.2) only counts shadow pixels; it doesn't check whether the shadows are in the
 right places. So for each pair we:
@@ -359,7 +366,7 @@ right places. So for each pair we:
 3. **Fit** $n$ and the relief gain on **train** pairs; **report** on **val** pairs (different
    ground).
 
-### 8.1 Results
+**Results.**
 
 28 train pairs and 10 val pairs passed the alignment check (aligned correlation of the raw frames
 ≥ 0.7). Mean sun: train 24.1° → 11.8°, val 23.8° → 11.2°.
@@ -421,7 +428,7 @@ as the simpler sun shading, and the only ones with realistic large cast shadows.
 relighting is *kept* is decided by the model alone, in the robustness evaluation
 ([6_results.md](6_results.md)).
 
-## 9. Design decisions
+## 8. Design decisions
 
 - **No external elevation data, anywhere.** The public lunar elevation model (SLDEM2015) would
   make relighting trivial, but the labels are computed from it. Using it would be label
@@ -430,26 +437,31 @@ relighting is *kept* is decided by the model alone, in the robustness evaluation
 - **Sun range 2–40°, both directions** (sections 1 and 4).
 - **Whole frames, not crops** (section 6.6); normalize and split into crops only at the end.
 - **Offline**: relighting is CPU-heavy (a Python loop over 512 columns, ×5 for soft shadow edges),
-  so it is done once rather than inside the training loop: 2 relit copies per training frame at
-  random $e_2 \in [2°, 40°]$, mixed into training with probability $p$, followed by rotation.
+  so it is done once rather than inside the training loop. Two uses:
+  - *step 2* (`precompute_relit.py`): 2 relit copies per training frame at random
+    $e_2 \in [2°, 40°]$, split into crops, mixed into training with probability 0.5, then each
+    crop is rotated on its own;
+  - *step 3* (`precompute_frames.py --train`): each of Ahmed's 6 frame versions is relit with
+    probability 0.5 *before* the rotated crop is cut from the frame, so the shadows turn with the
+    terrain and there are no black corners.
 - **Randomize, don't fit** the photometric parameters (design principle; `RelightRanges`).
 - **Decide by model robustness:** relighting is kept only if it improves the model's robustness
   across the lighting sweep. Image similarity to the dataset is never the criterion.
 
-## 10. Open issues and next steps
+## 9. Open issues and next steps
 
-1. Add a per-frame guard against overshooting relief (section 8.1, point 4), e.g. redraw the
+1. **Albedo** (6.9): randomize albedo after relighting, tested against a real lunar albedo map
+   ([4_augmentation.md](4_augmentation.md), step 4).
+2. Add a per-frame guard against overshooting relief (section 7.3, point 4), e.g. redraw the
    parameters if the relit shadow share is physically implausible for the target sun.
-2. Opposite-side pairs (relight a west-lit frame to an east-lit one): a stronger test, because
+3. Opposite-side pairs (relight a west-lit frame to an east-lit one): a stronger test, because
    photoclinometry recovers the *signed* slope.
-3. Done: relit copies are precomputed with randomized parameters (`precompute_relit.py`: 2 per
-   train frame, 1 per val frame) and the training comparison is in [6_results.md](6_results.md).
-4. Done: the **lighting sweep** (`landing/stress.py`, as in a GNC Monte Carlo dispersion analysis)
-   scores the *model* on val re-lit to 2, 5, 10, 20, 30 and 40° with both simulators. A set built
-   with one augmentation flatters models trained with it, so each augmentation is judged on the
-   *other* method's sweep (cross-evaluation).
-5. Above 40°: would need a method that removes shadows, which the image alone can't support.
-6. Overexposed regions (6.5): could be inpainted from their surroundings before relighting.
+4. Above 40°: would need a method that removes shadows, which the image alone can't support.
+5. Overexposed regions (6.5): could be inpainted from their surroundings before relighting.
+
+The relighting is also one of the two simulators of the **lighting sweep** that scores the models
+(`landing/stress.py`, like a GNC Monte Carlo dispersion analysis; [6_results.md](6_results.md),
+section 2).
 
 ## Parameter reference (`RelightParams`, final defaults)
 
@@ -481,12 +493,14 @@ relighting is *kept* is decided by the model alone, in the robustness evaluation
 |---|---|
 | [`landing/relight.py`](../landing/relight.py) | frames, canonicalization, forward model, inversion, relighting |
 | [`landing/relight_eval.py`](../landing/relight_eval.py) | pair finding, alignment, pair metrics |
-| [`precompute_relit.py`](../precompute_relit.py) | randomized relit copies of every frame for training |
+| [`precompute_relit.py`](../precompute_relit.py) | randomized relit copies of every frame (step 2) and the val lighting sweep |
+| [`precompute_frames.py`](../precompute_frames.py) | relit whole frames → Ahmed's frame-based rotation (step 3), and the corner-free evaluation sets |
 | [`analysis/relight_synthetic_test.py`](../analysis/relight_synthetic_test.py) | synthetic unit test |
 | [`analysis/relight_real_preview.py`](../analysis/relight_real_preview.py) | figure 8 |
 | [`analysis/relight_calibrate_shadows.py`](../analysis/relight_calibrate_shadows.py) | full parameter grid on shadow share |
-| [`analysis/relight_pair_eval.py`](../analysis/relight_pair_eval.py) | aligned pair test (section 8) |
+| [`analysis/relight_pair_eval.py`](../analysis/relight_pair_eval.py) | aligned pair test (section 7.3) |
 | [`analysis/relight_doc_figures.py`](../analysis/relight_doc_figures.py) | figures 1–7 and the ablation numbers |
+| [`analysis/augmentation_ladder.py`](../analysis/augmentation_ladder.py) | the step-by-step figure in [4_augmentation.md](4_augmentation.md) |
 
 ## References
 

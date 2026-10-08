@@ -5,6 +5,7 @@ The chip takes uint8 pixels, so we do the README's normalisation (divide each cr
 then see exactly the same integers.
 """
 import math
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -31,15 +32,16 @@ def prepare(split: str, chunk: int = 256) -> None:
     print(f"{split}: {X.shape[0]} crops -> {out}")
 
 
-def load(split: str, limit: int | None = None) -> dict:
+def load(split: str, limit: int | None = None, root=None, mmap: bool = False) -> dict:
     """Return x (N,256,256,1) uint8, y (N,16,16) uint8, valid (N,16,16) uint8 and
-    sun (N,) float32 = sun elevation in degrees (needed by the low-sun augmentation)."""
-    d = CACHE_DIR / split
+    sun (N,) float32 = sun elevation in degrees (needed by the low-sun augmentation).
+    root: a prepared dataset folder instead of CACHE_DIR. mmap: leave x on disk (big datasets)."""
+    d = (Path(root) if root else CACHE_DIR) / split
     if not (d / "x.npy").exists():
         raise FileNotFoundError(f"{d} missing - run `python prepare_data.py` first")
     n = slice(None, limit)
     return {
-        "x": np.load(d / "x.npy")[n][..., None],                    # add the channel axis Keras expects
+        "x": np.load(d / "x.npy", mmap_mode="r" if mmap else None)[n][..., None],  # + channel axis for Keras
         "y": np.load(d / "y.npy")[n],
         "valid": np.load(d / "valid.npy")[n],
         "sun": _sun_for(split, len(np.load(d / "y.npy", mmap_mode="r")))[n],
@@ -184,6 +186,19 @@ def _relit_source(split_data: dict, relit: dict, relight_p: float):
                                                split_data["sun"])), pick
 
 
+def _disk_source(split_data: dict):
+    """Dataset of (index, target, sun); `pick` reads the image from the memory-mapped x."""
+    X = split_data["x"]
+    ds = tf.data.Dataset.from_tensor_slices(
+        (np.arange(len(X)), pack_target(split_data["y"], split_data["valid"]), split_data["sun"]))
+
+    def pick(i, t, sun):
+        x = tf.numpy_function(lambda i: np.asarray(X[i]), [i], tf.uint8)
+        x.set_shape((256, 256, 1))
+        return x, t, sun
+    return ds, pick
+
+
 def make_dataset(split_data: dict, batch_size: int, shuffle: bool, augment: str = "none", seed: int = 0,
                  lowsun_p: float = 0.5, relit: dict | None = None, relight_p: float = 0.5,
                  sun_range: tuple = (2.0, 40.0)):
@@ -197,6 +212,8 @@ def make_dataset(split_data: dict, batch_size: int, shuffle: bool, augment: str 
         if relit is None:
             raise ValueError("augment 'relight' needs relit=data.load_relit(split)")
         ds, pick = _relit_source(split_data, relit, relight_p)
+    elif isinstance(split_data["x"], np.memmap):                    # big dataset left on disk: read per sample
+        ds, pick = _disk_source(split_data)
     else:
         ds = tf.data.Dataset.from_tensor_slices(
             (split_data["x"], pack_target(split_data["y"], split_data["valid"]), split_data["sun"]))
