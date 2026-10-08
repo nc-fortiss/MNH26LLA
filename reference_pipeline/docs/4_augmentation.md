@@ -205,5 +205,5 @@ decides the input preprocessing**, so we keep p99.
   SLDEM2015): too heavy for a hackathon, and the labels are computed from that elevation model, so
   using it would be **label leakage**.
 - **Sequence or multi-frame models:** the frames are independent snapshots, the scorer feeds single
-  crops, and Akida v1 has no memory between inputs. Multi-frame ideas for the concept are in
-  [8_sequences_events_sensors.md](8_sequences_events_sensors.md).
+  crops, and Akida v1 has no memory between inputs. Using the known orbit and repeat passes
+  (stereo, photometric stereo, map fusion) is a concept topic: [8_sequences_events_sensors.md](8_sequences_events_sensors.md).

@@ -15,7 +15,7 @@ read it, and how current it is.
 | 6b | [Hidden test](6b_test.md) | Every model on the hidden test, by condition; did our validation predict it; the chip on test | you need test numbers |
 | 6c | [Hardware and power](6c_hardware_power.md) | Chip accuracy and speed, power and idle floor, map modes, GPU baseline | you need a hardware or power number |
 | 7 | [Hardware: Jetson + AKD1000](7_hardware_jetson.md) | How to run our models on the board, and what it measured | you're at the Jetson |
-| 8 | [Sequences, events, other sensors](8_sequences_events_sensors.md) | Can a lander do better than one frame at a time? Event cameras, radar/lidar (literature review) | you work on the concept or the pitch |
+| 8 | [Known orbit, events, other sensors](8_sequences_events_sensors.md) | What can a spacecraft in a steady orbit gain from its known trajectory and repeat passes (stereo, photometric stereo, map fusion), from event cameras and from other sensors; which advantages only appear in the descent (literature review) | you work on the concept or the pitch |
 
 **Reading paths**
 - *Quick overview (10 min):* the [repo README](../../README.md) → 1 → 6
