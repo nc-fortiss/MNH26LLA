@@ -1,0 +1,17 @@
+{
+  "fbz": "model_v1.fbz",
+  "n": 64,
+  "hardware": {
+    "auc": 0.9221,
+    "succ1": 0.7188,
+    "wall_clock_fps": 153.3
+  },
+  "simulator": {
+    "auc": 0.9221,
+    "succ1": 0.7188
+  },
+  "hw_vs_sim": {
+    "max_abs_diff": 0.0,
+    "identical": true
+  }
+}

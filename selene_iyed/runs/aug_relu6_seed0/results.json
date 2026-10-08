@@ -1,0 +1,74 @@
+{
+  "args": {
+    "epochs": 60,
+    "qepochs": 20,
+    "lr": 0.002,
+    "qlr": 0.0001,
+    "batch": 32,
+    "pool": 10,
+    "seed": 0,
+    "no_aug": false,
+    "activation": "relu6",
+    "workers": 12,
+    "quick": false
+  },
+  "float": {
+    "val_clean": {
+      "auc": 0.9398,
+      "succ1": 0.8802
+    },
+    "val_rot": {
+      "auc": 0.934,
+      "succ1": 0.8517
+    },
+    "val_hard": {
+      "auc": 0.9329,
+      "succ1": 0.8894
+    }
+  },
+  "ptq": {
+    "val_clean": {
+      "auc": 0.93,
+      "succ1": 0.8633
+    },
+    "val_rot": {
+      "auc": 0.9277,
+      "succ1": 0.8264
+    },
+    "val_hard": {
+      "auc": 0.9265,
+      "succ1": 0.8606
+    }
+  },
+  "qat": {
+    "val_clean": {
+      "auc": 0.9376,
+      "succ1": 0.8705
+    },
+    "val_rot": {
+      "auc": 0.9318,
+      "succ1": 0.8355
+    },
+    "val_hard": {
+      "auc": 0.931,
+      "succ1": 0.8678
+    }
+  },
+  "akida": {
+    "val_clean": {
+      "auc": 0.9377,
+      "succ1": 0.8724
+    },
+    "val_rot": {
+      "auc": 0.9319,
+      "succ1": 0.8394
+    },
+    "val_hard": {
+      "auc": 0.9309,
+      "succ1": 0.8846
+    }
+  },
+  "qat_vs_akida_corr": 0.9934,
+  "nps": 72,
+  "mapped": true
+}

@@ -1,0 +1,7 @@
+# data and generated sets never go into git
+*.npy
+prepared*/
+checks/
+logs/
+runs/*_quick/
+runs/*/float.h5
