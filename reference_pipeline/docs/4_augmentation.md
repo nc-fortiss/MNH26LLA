@@ -1,7 +1,7 @@
 # 4 · Augmentation: generalizing over camera heading and sun elevation, step by step
 
 > **Answers:** which augmentations we use, in which order they build on each other, what each step fixes and what it leaves open, and how ours and Ahmed's relate.
-> **Read if:** you train models, or need the story of our approach for the pitch. Measured effects: [6_results.md](6_results.md) (same step numbers). The relighting method in depth: [5_relighting.md](5_relighting.md).
+> **Read if:** you train models, or need the story of our approach for the pitch. Measured effects: [6a_validation.md](6a_validation.md) on val and [6b_test.md](6b_test.md) on the hidden test (same step numbers). The relighting method in depth: [5_relighting.md](5_relighting.md).
 > **Status:** 2026-10-08. Steps 0–3 implemented and trained; step 4 (albedo) implemented, training queued on the GPU server.
 
 **Goal.** The training data covers a narrow slice of conditions: sun 10–30° above the horizon,
@@ -12,7 +12,7 @@ variables, without targeting any particular operating condition.
 **Principle** (details in [5_relighting.md](5_relighting.md), "Design principle"): parameters come
 from physics and operations, not from imitating the dataset's renderer; where physics leaves a
 choice open, we *randomize* over the plausible range; and a step is kept only if it makes the
-**model** more robust in the general robustness evaluation ([6_results.md](6_results.md), section 2).
+**model** more robust in the general robustness evaluation ([6a_validation.md](6a_validation.md), section 1).
 
 ![the steps on one crop](figures/17_augmentation_ladder.png)
 
@@ -32,7 +32,7 @@ methods). Bottom: sun elevation 27° → 4° (step 2, both lighting engines) and
 | 3 | **both on whole frames**: physics relighting, then Ahmed's frame-based rotation | physical shadows in any direction, no corners, careful labels | brightness changes that are not relief (albedo) |
 | 4 | **albedo randomization** (training queued) | dark or bright ground that is not a slope or shadow | – |
 
-Model size is not an augmentation; its effect is reported separately in [6_results.md](6_results.md).
+Model size is not an augmentation; its effect is reported separately in [6a_validation.md](6a_validation.md) (appendix).
 
 ---
 

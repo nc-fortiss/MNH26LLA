@@ -1,0 +1,15 @@
+{
+  "fbz": "/home/marius/hw_models/big_lowsun/model.fbz",
+  "split": "test",
+  "n_crops": 3360,
+  "akida_version": "2.19.3",
+  "backend": "hardware",
+  "hardware": {
+    "auc": 0.9052532217857313,
+    "rec_at_1fpr": 0.263180321416248,
+    "bal_acc": 0.8242779161278011,
+    "n_cells": 860150,
+    "wall_clock_fps": 93.17
+  },
+  "statistics": "Average framerate = 95.81 fps\nLast inference power range (mW):  Avg 1292.00 / Min 1292.00 / Max 1292.00 \nLast inference energy consumed (mJ/frame): 13.49\nLast inference clock: 48266064\nLast program clock: 766943"
+}

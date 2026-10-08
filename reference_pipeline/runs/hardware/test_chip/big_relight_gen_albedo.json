@@ -1,0 +1,15 @@
+{
+  "fbz": "/home/marius/hw_models/big_relight_gen_albedo/model.fbz",
+  "split": "test",
+  "n_crops": 3360,
+  "akida_version": "2.19.3",
+  "backend": "hardware",
+  "hardware": {
+    "auc": 0.8984982122267698,
+    "rec_at_1fpr": 0.24570218553675663,
+    "bal_acc": 0.8199308961637053,
+    "n_cells": 860150,
+    "wall_clock_fps": 92.58
+  },
+  "statistics": "Average framerate = 95.81 fps\nLast inference power range (mW):  Avg 1290.50 / Min 1280.00 / Max 1301.00 / Std 14.85 \nLast inference energy consumed (mJ/frame): 13.47\nLast inference clock: 48232105\nLast program clock: 766928"
+}

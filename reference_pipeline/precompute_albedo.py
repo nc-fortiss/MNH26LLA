@@ -1,7 +1,7 @@
 """Albedo test sets for landing/stress.py: rotated val (precompute_frames.py --val) times an albedo map.
 
     python precompute_albedo.py                                   # synthetic set only
-    python precompute_albedo.py --clementine <path to .tif>       # + real lunar albedo patches
+    python precompute_albedo.py --clementine <path to .tif>       # + real lunar albedo patches (needs tifffile)
 
 The training data most likely has uniform albedo (rendered over an elevation model). These sets
 test whether a model mistakes dark or bright ground for relief: brightness = albedo x shading, so
@@ -48,18 +48,17 @@ def blobs(rng) -> np.ndarray:
 
 
 def clementine_patches(path: str, n: int, rng) -> np.ndarray:
-    import rasterio
-    from rasterio.windows import Window
+    import tifffile                                                 # the mosaic is uncompressed: memory-map it
+    m = tifffile.memmap(path)
+    h, w = m.shape                                                  # equirectangular, 90 N .. 90 S
+    rows = (int(h * (90 - 60) / 180), int(h * (90 + 60) / 180) - 128)
     out = []
-    with rasterio.open(path) as src:
-        h, w = src.height, src.width                               # equirectangular, 90 N .. 90 S
-        rows = (int(h * (90 - 60) / 180), int(h * (90 + 60) / 180) - 128)
-        while len(out) < n:
-            r, c = rng.integers(*rows), rng.integers(0, w - 128)
-            p = src.read(1, window=Window(c, r, 128, 128)).astype(np.float32)
-            if (p == 0).any() or (p >= 255).mean() > 0.001:         # gaps or saturation
-                continue
-            out.append(zoom(p / p.mean(), 2, order=1))
+    while len(out) < n:
+        r, c = rng.integers(*rows), rng.integers(0, w - 128)
+        p = np.asarray(m[r:r + 128, c:c + 128], np.float32)
+        if (p == 0).any() or (p >= 255).mean() > 0.001:             # gaps or saturation
+            continue
+        out.append(zoom(p / p.mean(), 2, order=1))
     return np.stack(out)
 
 
@@ -67,12 +66,14 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--clementine", default=None, help="path to Lunar_Clementine_UVVIS_750nm_Global_Mosaic_118m_v2.1.tif")
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--skip-blobs", action="store_true", help="keep an existing albedo_blobs set")
     a = ap.parse_args()
     x = np.load(FRAME / "rot.npy").astype(np.float32)
-    rng = np.random.default_rng([a.seed, 11])
-    out = np.stack([renorm(xi * blobs(rng)) for xi in x])
-    np.save(FRAME / "albedo_blobs.npy", out)
-    print(f"albedo_blobs: {len(out)} crops -> {FRAME}")
+    if not a.skip_blobs:
+        rng = np.random.default_rng([a.seed, 11])
+        out = np.stack([renorm(xi * blobs(rng)) for xi in x])
+        np.save(FRAME / "albedo_blobs.npy", out)
+        print(f"albedo_blobs: {len(out)} crops -> {FRAME}")
     if a.clementine:
         fields = clementine_patches(a.clementine, len(x), np.random.default_rng([a.seed, 12]))
         log = np.log(fields)

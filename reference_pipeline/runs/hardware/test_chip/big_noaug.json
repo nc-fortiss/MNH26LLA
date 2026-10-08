@@ -1,0 +1,15 @@
+{
+  "fbz": "/home/marius/hw_models/big_noaug/model.fbz",
+  "split": "test",
+  "n_crops": 3360,
+  "akida_version": "2.19.3",
+  "backend": "hardware",
+  "hardware": {
+    "auc": 0.8543536483049744,
+    "rec_at_1fpr": 0.18858624390319956,
+    "bal_acc": 0.6807354058477858,
+    "n_cells": 860150,
+    "wall_clock_fps": 87.35
+  },
+  "statistics": "Average framerate = 91.43 fps\nLast inference power range (mW):  Avg 1287.00 / Min 1287.00 / Max 1287.00 / Std 0.00 \nLast inference energy consumed (mJ/frame): 14.08\nLast inference clock: 50973333\nLast program clock: 767643"
+}

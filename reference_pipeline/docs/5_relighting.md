@@ -460,8 +460,8 @@ relighting is *kept* is decided by the model alone, in the robustness evaluation
 5. Overexposed regions (6.5): could be inpainted from their surroundings before relighting.
 
 The relighting is also one of the two simulators of the **lighting sweep** that scores the models
-(`landing/stress.py`, like a GNC Monte Carlo dispersion analysis; [6_results.md](6_results.md),
-section 2).
+(`landing/stress.py`, like a GNC Monte Carlo dispersion analysis; [6a_validation.md](6a_validation.md),
+section 1).
 
 ## Parameter reference (`RelightParams`, final defaults)
 

@@ -1,0 +1,15 @@
+{
+  "fbz": "/home/marius/hw_models/big_rotframe_relight_albedo/model.fbz",
+  "split": "test",
+  "n_crops": 3360,
+  "akida_version": "2.19.3",
+  "backend": "hardware",
+  "hardware": {
+    "auc": 0.9091309191940602,
+    "rec_at_1fpr": 0.27008850592334854,
+    "bal_acc": 0.830080241496657,
+    "n_cells": 860150,
+    "wall_clock_fps": 93.81
+  },
+  "statistics": "Average framerate = 97.56 fps\nLast inference power range (mW):  Avg 1284.00 / Min 1283.00 / Max 1285.00 / Std 1.41 \nLast inference energy consumed (mJ/frame): 13.16\nLast inference clock: 47358892\nLast program clock: 766653"
+}

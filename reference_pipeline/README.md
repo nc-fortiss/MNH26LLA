@@ -96,6 +96,6 @@ python run_on_akida.py --require-hw                          # all current candi
 ## Things to know
 
 - **Choose models by robustness** (rotated val, and mean / worst case over the lighting sweep),
-  not by plain val, which has exactly the training conditions ([docs/6_results.md](docs/6_results.md), section 2).
-- **Results** of every run: [docs/6_results.md](docs/6_results.md).
+  not by plain val, which has exactly the training conditions ([docs/6a_validation.md](docs/6a_validation.md), section 1).
+- **Results:** overview [docs/6_results.md](docs/6_results.md); details in 6a (validation), 6b (hidden test), 6c (hardware and power).
 - **"NPs"** are reported in two map modes; "minimal" shows the real size ([docs/3_akida_v1_reference.md](docs/3_akida_v1_reference.md), section 5).

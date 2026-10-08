@@ -1,0 +1,15 @@
+{
+  "fbz": "/home/marius/hw_models/rot_lowsun315/model.fbz",
+  "split": "test",
+  "n_crops": 3360,
+  "akida_version": "2.19.3",
+  "backend": "hardware",
+  "hardware": {
+    "auc": 0.8934649277863282,
+    "rec_at_1fpr": 0.2059103663147391,
+    "bal_acc": 0.8170747189316516,
+    "n_cells": 860150,
+    "wall_clock_fps": 212.29
+  },
+  "statistics": "Average framerate = 216.22 fps\nLast inference clock: 20650158\nLast program clock: 655268"
+}

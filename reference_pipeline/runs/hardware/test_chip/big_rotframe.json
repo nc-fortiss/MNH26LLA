@@ -1,0 +1,15 @@
+{
+  "fbz": "/home/marius/hw_models/big_rotframe/model.fbz",
+  "split": "test",
+  "n_crops": 3360,
+  "akida_version": "2.19.3",
+  "backend": "hardware",
+  "hardware": {
+    "auc": 0.9088718300543316,
+    "rec_at_1fpr": 0.2601328888115105,
+    "bal_acc": 0.7975149835546043,
+    "n_cells": 860150,
+    "wall_clock_fps": 93.91
+  },
+  "statistics": "Average framerate = 98.16 fps\nLast inference power range (mW):  Avg 1292.00 / Min 1292.00 / Max 1292.00 \nLast inference energy consumed (mJ/frame): 13.16\nLast inference clock: 47303254\nLast program clock: 767159"
+}

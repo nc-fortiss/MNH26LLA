@@ -42,7 +42,7 @@ what makes lighting augmentation possible: we can change the image and keep the 
 | split | frames | crops | sun elevation | camera roll | used for |
 |---|---|---|---|---|---|
 | train | 1,493 | 5,972 | 10–30° | always 0° | training |
-| val | 386 | 1,544 | 10–30° | always 0° | model selection (via the robustness sets, [6_results.md](6_results.md)) |
+| val | 386 | 1,544 | 10–30° | always 0° | model selection (via the robustness sets, [6a_validation.md](6a_validation.md)) |
 | test (hidden) | 840 | 3,360 | – | – | final scoring by the organizers |
 
 - The three splits share **no ground** at all (verified by the organizers).

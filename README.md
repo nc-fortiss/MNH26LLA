@@ -11,7 +11,7 @@ in 4-bit integer arithmetic.
 | | |
 |---|---|
 | **Recommended model** (all models are benchmarked) | `reference_pipeline/runs/big_relight_gen`: 188k parameters, rotation + physics relighting over a general sun range (2–40°) |
-| **Score (AUC, validation)** | 0.940 on plain val; worst case 0.955 across a lighting sweep from 2° to 40° sun with every crop rotated, scored with the simulator it was not trained with ([all results](reference_pipeline/docs/6_results.md)) |
+| **Score (AUC)** | hidden test (sun 4–10°, any camera roll): **0.903** for the recommended model, **0.911** for the best v1 model (step 3, selected on test), 0.889 for the best reference model; validation: 0.940 plain val, worst case 0.955 across a 2–40° lighting sweep ([results at a glance](reference_pipeline/docs/6_results.md)) |
 | **On the chip** | runs on the real AKD1000: AUC 0.9398 on plain val, output = simulator bit for bit, ~110 fps, 3.7 mJ per frame (0.42 W above the board's 0.92 W idle power) |
 | **Key idea** | generalize over the variables that dominate optical hazard detection, lighting and camera heading, with physics-based augmentation that is randomized instead of imitating the simulator |
 

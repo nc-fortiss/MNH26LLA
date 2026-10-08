@@ -1,7 +1,7 @@
 # 7 · Running on the AKD1000 (Jetson AGX Orin, over SSH)
 
 > **Answers:** how to run a model on the physical Akida board from your own laptop, keep the Jetson's code up to date, get the results back, and fix the chip when it hangs.
-> **Read if:** you want to run something on the chip. Measured numbers are in [6_results.md](6_results.md), section 7 (and only there).
+> **Read if:** you want to run something on the chip. Measured numbers are in [6c_hardware_power.md](6c_hardware_power.md) (and only there).
 > **Status:** 2026-10-07. Every step tested over SSH: chip-hang fix, git loop, `nohup` runs, logs copied back. All 7 models run so far, including the submission candidate, give chip = simulator exactly.
 
 The board is connected to an NVIDIA Jetson AGX Orin (ARM, `aarch64`). The Jetson's system Python is
@@ -107,7 +107,7 @@ The per-model JSON files aren't in git. Copy them if you need them:
 ```bash
 scp 'marius@10.0.32.38:~/obhHackathon/MNH26LLA/reference_pipeline/runs/big_relight/akida_run_*.json' reference_pipeline/runs/big_relight/
 ```
-New hardware numbers go into [6_results.md](6_results.md), section 7, and nowhere else.
+New hardware numbers go into [6c_hardware_power.md](6c_hardware_power.md) (test runs: [6b_test.md](6b_test.md)), and nowhere else.
 
 ### Short runs in one command
 
@@ -226,4 +226,4 @@ python ~/hw_models/akida_power.py ~/hw_models/rot/model.fbz ~/hw_models/big_reli
 | 2026-10-08 | power in both map modes (`AllNps`, `Minimal`) for `rot` and `big_relight_gen` | `2026-10-08_power_map_modes.txt` |
 | 2026-10-08 | GPU baseline: `big_relight_gen` float model with TensorRT (FP16, INT8; batch 1, 64), power via `jtop` (`analysis/jetson_gpu_power.sh`, in `~/hw_models/gpu/`); Akida board not used | `2026-10-08_jetson_gpu/` |
 
-Results of all sessions: [6_results.md](6_results.md), section 7.
+Results of all sessions: [6c_hardware_power.md](6c_hardware_power.md) and [6b_test.md](6b_test.md).

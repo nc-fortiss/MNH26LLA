@@ -1,0 +1,15 @@
+{
+  "fbz": "/home/marius/hw_models/notebook/model.fbz",
+  "split": "test",
+  "n_crops": 3360,
+  "akida_version": "2.19.3",
+  "backend": "hardware",
+  "hardware": {
+    "auc": 0.8834322801668503,
+    "rec_at_1fpr": 0.2143027624969792,
+    "bal_acc": 0.7646833068527727,
+    "n_cells": 860150,
+    "wall_clock_fps": 207.52
+  },
+  "statistics": "Average framerate = 213.33 fps\nLast inference power range (mW):  Avg 1189.00 / Min 1189.00 / Max 1189.00 \nLast inference energy consumed (mJ/frame): 5.57\nLast inference clock: 20693702\nLast program clock: 655397"
+}

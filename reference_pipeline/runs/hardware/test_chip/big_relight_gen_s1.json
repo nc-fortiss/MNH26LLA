@@ -1,0 +1,15 @@
+{
+  "fbz": "/home/marius/hw_models/big_relight_gen_s1/model.fbz",
+  "split": "test",
+  "n_crops": 3360,
+  "akida_version": "2.19.3",
+  "backend": "hardware",
+  "hardware": {
+    "auc": 0.9009479858445941,
+    "rec_at_1fpr": 0.23977116347570546,
+    "bal_acc": 0.8230233790555375,
+    "n_cells": 860150,
+    "wall_clock_fps": 101.94
+  },
+  "statistics": "Average framerate = 104.58 fps\nLast inference power range (mW):  Avg 1296.00 / Min 1296.00 / Max 1296.00 \nLast inference energy consumed (mJ/frame): 12.39\nLast inference clock: 44224893\nLast program clock: 766675"
+}

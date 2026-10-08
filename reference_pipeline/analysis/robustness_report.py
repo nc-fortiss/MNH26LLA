@@ -1,4 +1,4 @@
-"""Tables and figure for docs/6_results.md from the general robustness evaluation.
+"""Tables and figure for docs/6a_validation.md from the general robustness evaluation.
 
     python analysis/robustness_report.py        (after: python evaluate.py ... -> runs/robustness_eval.json)
 
@@ -31,10 +31,13 @@ RUNS = [  # step, run, training augmentation, sun range of its lighting augmenta
     ("2", "big_lowsun_gen", "rotation + sun shading", "**2–40°**"),
     ("2", "big_relight_gen", "rotation + physics relighting", "**2–40°**"),
     ("3", "big_rotframe_relight", "physics relighting on frames, then frame rotation", "**2–40°**"),
+    ("4", "big_relight_gen_albedo", "step 2 + albedo randomization", "**2–40°**"),
+    ("4", "big_rotframe_relight_albedo", "step 3 + albedo randomization", "**2–40°**"),
 ]
 CANDIDATE = "big_relight_gen"
 OWN = {"shade": {"rot_lowsun", "rot_lowsun315", "big_lowsun", "big_lowsun_gen"},
-       "relit": {"rot_relight", "big_relight", "big_relight_gen", "big_rotframe_relight"}}
+       "relit": {"rot_relight", "big_relight", "big_relight_gen", "big_rotframe_relight",
+                 "big_relight_gen_albedo", "big_rotframe_relight_albedo"}}
 KEY = [("big_noaug", "step 0 · no augmentation"), ("rot_big", "step 1 · rotation (ours)"),
        ("big_rotframe", "step 1 · rotation from the frame (Ahmed's)"),
        ("big_relight_gen", "step 2 · rotation + physics relighting"),
@@ -93,7 +96,8 @@ for run in SEEDED:
 
 print("\nall model families on the same evaluation (v1 steps, Akida v2 models, organizers' reference arms):\n")
 V2_RUNS = ROOT.parent / "akida_v2" / "runs"
-FAMILY = [(r, "v1") for r in ("big_noaug", "rot_big", "big_rotframe", "big_relight_gen", "big_rotframe_relight")]
+FAMILY = [(r, "v1") for r in ("big_noaug", "rot_big", "big_rotframe", "big_relight_gen", "big_rotframe_relight",
+                              "big_relight_gen_albedo", "big_rotframe_relight_albedo")]
 FAMILY += [(r, "v2") for r in sorted(k for k in ev if k.startswith("v2_"))]
 FAMILY += [(r, "reference") for r in sorted(k for k in ev if k.startswith("ref_"))]
 print("| model | family | params | bits (w/a) | plain val | val rotated | shading mean / worst | relit mean / worst |")
@@ -125,6 +129,20 @@ if mission.exists():
         name = f"**`{run}`**" if run == CANDIDATE else f"`{run}`"
         print(f"| {name} | {v['rec_at_1fpr']:.3f} | {v['rec_at_01fpr']:.3f} | {v['pauc_1fpr']:.3f} | {v['best_site_safe']:.1%} | "
               f"{v['wrong_site']:.1%} | {v['divert']:.1%} | {r['fpr_at_thr']:.1%} | {r['best_site_safe']:.1%} | {r['wrong_site']:.1%} |")
+
+print("\nalbedo: rotated val without and with albedo (synthetic blobs from a different generator; real Clementine patches):\n")
+print("| model | val rotated | + synthetic albedo | change | + real albedo | change |")
+print("|---|---|---|---|---|---|")
+for run, _ in FAMILY:
+    r = ev.get(run, {})
+    if "albedo_blobs" not in r:
+        continue
+    base = r["val_rot"]["auc"]
+    b = r["albedo_blobs"]["auc"]
+    real = r.get("albedo_real", {}).get("auc")
+    name = f"**`{run}`**" if "albedo" in run else f"`{run}`"
+    tail = f"{real:.3f} | {real - base:+.3f}" if real is not None else "– | –"
+    print(f"| {name} | {base:.3f} | {b:.3f} | {b - base:+.3f} | {tail} |")
 
 print("\nblack-corner check: rotated val cut from the frame vs each crop rotated on its own:\n")
 print("| run | cut from the frame (no corners) | crop rotated alone (black corners) |")

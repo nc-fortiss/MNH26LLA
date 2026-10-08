@@ -1,0 +1,15 @@
+{
+  "fbz": "/home/marius/hw_models/rot_s1/model.fbz",
+  "split": "test",
+  "n_crops": 3360,
+  "akida_version": "2.19.3",
+  "backend": "hardware",
+  "hardware": {
+    "auc": 0.8891663018409307,
+    "rec_at_1fpr": 0.20644287781972961,
+    "bal_acc": 0.764975991148173,
+    "n_cells": 860150,
+    "wall_clock_fps": 205.56
+  },
+  "statistics": "Average framerate = 216.22 fps\nLast inference clock: 20825727\nLast program clock: 655190"
+}

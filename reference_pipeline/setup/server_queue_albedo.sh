@@ -13,7 +13,7 @@ run() { mkdir -p runs/$1; $S python -u train.py --run-name "$@" > runs/$1/train.
 set -x
 
 until [ -f $HOME/data_albedo/download.done ]; do sleep 60; done
-$S "python -m pip install -q rasterio && nice -n 19 python -u precompute_albedo.py --clementine $TIF" > runs/precompute_albedo.log 2>&1
+$S "python -m pip install -q tifffile && nice -n 19 python -u precompute_albedo.py --clementine $TIF" > runs/precompute_albedo.log 2>&1
 
 free=0                                                              # GPU free for 10 min in a row
 while [ $free -lt 10 ]; do

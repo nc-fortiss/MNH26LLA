@@ -1,0 +1,15 @@
+{
+  "fbz": "/home/marius/hw_models/rot_relight/model.fbz",
+  "split": "test",
+  "n_crops": 3360,
+  "akida_version": "2.19.3",
+  "backend": "hardware",
+  "hardware": {
+    "auc": 0.8945335097480412,
+    "rec_at_1fpr": 0.2151824232849054,
+    "bal_acc": 0.8165086553569096,
+    "n_cells": 860150,
+    "wall_clock_fps": 215.07
+  },
+  "statistics": "Average framerate = 216.22 fps\nLast inference clock: 20576170\nLast program clock: 655636"
+}
