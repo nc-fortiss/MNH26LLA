@@ -28,7 +28,7 @@ MNH26LLA/
 │   └── runs/             every experiment's results and model files (weights stay local)
 ├── akida_v2/         the Akida v2 variant, simulation only (own README and docs)
 ├── preprocess/       offline datasets: frame rotation and contrast relighting, by Ahmed (own README)
-└── Presentations/    the pitch
+└── Presentations/    the pitch (SELENE_final_pitch.pptx) and an earlier team draft
 ```
 
 ## I want to …
@@ -44,6 +44,7 @@ MNH26LLA/
 | run on the Akida board (Jetson, over SSH) | [docs/7_hardware_jetson.md](docs/7_hardware_jetson.md) |
 | think beyond single images (known orbit, event cameras, other sensors) | [docs/8_sequences_events_sensors.md](docs/8_sequences_events_sensors.md) |
 | see every document with a short description | [docs/README.md](docs/README.md) |
+| see the final pitch | [Presentations/SELENE_final_pitch.pptx](Presentations/SELENE_final_pitch.pptx) |
 | train or evaluate a model | [pipeline/README.md](pipeline/README.md) |
 | build the frame-rotation datasets | [preprocess/README.md](preprocess/README.md) |
 
